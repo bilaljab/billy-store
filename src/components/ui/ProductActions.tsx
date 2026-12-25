@@ -2,21 +2,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, MessageSquareText, Share2 } from 'lucide-react';
 import { WhatsAppIcon, InstagramIcon, TelegramIcon } from './BrandIcons';
-import { buildInquiryMessage } from '@/lib/messages';
-import { WHATSAPP_URL, INSTAGRAM_URL, TELEGRAM_URL } from '@/lib/contact';
+import { whatsappLink, INSTAGRAM_URL, TELEGRAM_URL } from '@/lib/contact';
 
 interface Props {
   product: { id: number; name: string; price: number };
-  waMsg: string;
+  /** Ready-made inquiry text, and the verb on the WhatsApp buttons (see lib/messages) */
+  message: string;
+  orderLabel: string;
 }
 
 type Feedback = 'name' | 'msg' | 'share' | null;
 
-export default function ProductActions({ product, waMsg }: Props) {
+export default function ProductActions({ product, message, orderLabel }: Props) {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [mainCtaVisible, setMainCtaVisible] = useState(true);
   const mainCtaRef = useRef<HTMLAnchorElement>(null);
-  const waHref = `${WHATSAPP_URL}?text=${waMsg}`;
+  const waHref = whatsappLink(message);
 
   // Track view
   useEffect(() => {
@@ -38,7 +39,7 @@ export default function ProductActions({ product, waMsg }: Props) {
   };
 
   const copy = async (type: 'name' | 'msg') => {
-    const text = type === 'name' ? product.name : buildInquiryMessage(product.name, product.price);
+    const text = type === 'name' ? product.name : message;
     try {
       await navigator.clipboard.writeText(text);
       flash(type);
@@ -70,7 +71,7 @@ export default function ProductActions({ product, waMsg }: Props) {
       <a ref={mainCtaRef} href={waHref} target="_blank" rel="noopener noreferrer"
         className="flex min-h-14 items-center justify-center gap-3 rounded-full bg-green-700 px-6 text-lg font-bold text-white transition-colors hover:bg-green-600 active:scale-[0.99]">
         <WhatsAppIcon className="h-6 w-6" />
-        اطلب عبر واتساب
+        {orderLabel} عبر واتساب
       </a>
       <div className="grid grid-cols-2 gap-3">
         <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer"
@@ -111,7 +112,7 @@ export default function ProductActions({ product, waMsg }: Props) {
         <a href={waHref} target="_blank" rel="noopener noreferrer"
           className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-green-700 px-5 font-bold text-white">
           <WhatsAppIcon />
-          اطلب الآن
+          {orderLabel}
         </a>
       </div>
     </div>

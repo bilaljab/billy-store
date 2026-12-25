@@ -8,9 +8,12 @@ import HeroSlider from '@/components/ui/HeroSlider';
 import Rail from '@/components/ui/Rail';
 import Button from '@/components/ui/Button';
 import { WhatsAppIcon, InstagramIcon, TelegramIcon } from '@/components/ui/BrandIcons';
-import { BlurFade, BorderBeam, Marquee, NumberTicker, Spotlight } from '@/components/fx';
-import { getCatalog, type CatalogProduct } from '@/lib/catalog';
+import PlanRow from '@/components/ui/PlanRow';
+import { BorderBeam, Marquee, NumberTicker, Spotlight } from '@/components/fx';
+import { getCatalog, toCard, type CatalogProduct } from '@/lib/catalog';
 import { applyDiscount } from '@/lib/discounts';
+import { COLLECTIONS } from '@/lib/collections';
+import { onePerTitle, platformsOf, twinOf } from '@/lib/product-meta';
 import { TIERS, tierOf } from '@/lib/psplus';
 import { whatsappLink, GENERAL_INQUIRY, INSTAGRAM_URL, TELEGRAM_URL } from '@/lib/contact';
 
@@ -34,9 +37,12 @@ const STEPS = [
   { title: 'استلم والعب', desc: 'تستلم بيانات حساب جاهز خلال دقائق، وتفعله على جهازك.' },
 ];
 
-
-function Posters({ products }: { products: CatalogProduct[] }) {
-  return <>{products.map(p => <ProductCard key={p.id} product={p} />)}</>;
+/** `catalog`: also name the other console's price, because these rails show each title once. */
+function Posters({ products, catalog = [] }: { products: CatalogProduct[]; catalog?: CatalogProduct[] }) {
+  return <>{products.map(p => {
+    const twin = twinOf(p, catalog);
+    return <ProductCard key={p.id} product={toCard(p)} twin={twin ? { platform: platformsOf(twin)[0], price: applyDiscount(twin.price, twin.discount) } : undefined} />;
+  })}</>;
 }
 
 export default async function HomePage() {
@@ -45,19 +51,25 @@ export default async function HomePage() {
   const hasArt = (p: CatalogProduct) => (p.image ? 1 : 0);
   // The showcase leads with real artwork: products with a cover first, featured breaking ties
   const showcase = [...products].sort((a, b) => hasArt(b) - hasArt(a) || b.featured - a.featured || (a.featured_order ?? 1e9) - (b.featured_order ?? 1e9)).slice(0, 5);
-  const offers = products.filter(p => p.discount).sort((a, b) => b.discount!.percentage - a.discount!.percentage).slice(0, 12);
+  const discounted = products.filter(p => p.discount).sort((a, b) => b.discount!.percentage - a.discount!.percentage);
+  const offers = onePerTitle(discounted).slice(0, 12);
   const featured = products.filter(p => p.featured === 1)
     .sort((a, b) => (a.featured_order ?? 1e9) - (b.featured_order ?? 1e9)).slice(0, 12);
-  const newest = products.filter(p => p.category === 'games').slice(0, 12);
+  const newest = onePerTitle(products.filter(p => p.category === 'games' && p.availability === 'available')).slice(0, 12);
+  const upcoming = onePerTitle(products.filter(p => p.availability === 'preorder').sort((a, b) => (a.release_date ?? '9').localeCompare(b.release_date ?? '9'))).slice(0, 12);
   const games = products.filter(p => p.category === 'games');
-  const subscriptions = products.filter(p => p.category === 'subscription').sort((a, b) => a.price - b.price);
+  const subscriptions = products.filter(p => p.category === 'subscription').sort((a, b) => applyDiscount(a.price, a.discount) - applyDiscount(b.price, b.discount));
   const tiers = TIERS.map(t => ({ tier: t.en, plans: subscriptions.filter(p => tierOf(p.name)?.key === t.key) })).filter(t => t.plans.length > 0);
   const untiered = subscriptions.filter(p => !tierOf(p.name));
   const counters = [
     { n: games.length, label: 'لعبة' },
     { n: subscriptions.length, label: 'اشتراك' },
-    { n: offers.length, label: 'عرض الآن' },
+    { n: discounted.length, label: 'عرض الآن' },
   ].filter(c => c.n > 0);
+  const consoles = COLLECTIONS.map(c => {
+    const items = products.filter(c.match);
+    return { slug: c.slug, h1: c.h1, count: items.length, from: Math.min(...items.map(p => applyDiscount(p.price, p.discount))) };
+  }).filter(c => c.count > 0);
 
   return (
     <div className="min-h-screen">
@@ -95,8 +107,8 @@ export default async function HomePage() {
 
         <div className="mx-auto max-w-7xl space-y-20 px-4 pt-16 sm:px-6 lg:space-y-28 lg:px-8 lg:pt-24">
           {/* ── STATEMENT ── */}
-          <BlurFade>
-            <section className="grid items-end gap-8 lg:grid-cols-[1.4fr_1fr]">
+          <div>
+            <section className="reveal grid items-end gap-8 lg:grid-cols-[1.4fr_1fr]">
               {/* The page's visible H1 (the hero above is a product carousel, its titles are h2) */}
               <h1 className="font-display text-4xl font-bold leading-[1.35] text-ink text-balance sm:text-6xl sm:leading-[1.3]">
                 نفس المتعة، نفس اللعبة
@@ -116,124 +128,127 @@ export default async function HomePage() {
                 </dl>
               </div>
             </section>
-          </BlurFade>
+
+            {/* ── CONSOLES: the first question every shopper has is "does it work on mine?" ── */}
+            <nav aria-label="تسوق حسب الجهاز" className="reveal mt-12 grid gap-3 sm:grid-cols-3">
+              {consoles.map(c => (
+                <Link key={c.slug} href={`/${c.slug}`}
+                  className="group flex min-h-24 items-center justify-between gap-4 rounded-3xl border border-line bg-surface p-5 text-ink transition-colors hover:border-ink sm:p-6">
+                  <span>
+                    <span className="block text-xl font-bold sm:text-2xl">{c.h1}</span>
+                    <span className="mt-1 block text-sm tabular-nums text-muted">{c.count} منتج، من {c.from} ر.س</span>
+                  </span>
+                  <ArrowLeft size={22} className="shrink-0 text-muted transition-[translate,color] group-hover:-translate-x-1 group-hover:text-ink" aria-hidden="true" />
+                </Link>
+              ))}
+            </nav>
+          </div>
 
           {offers.length > 0 && (
-            <BlurFade><Rail title="عروض وخصومات" href="/products?sort=discount" linkLabel="كل العروض"><Posters products={offers} /></Rail></BlurFade>
+            <Rail title="عروض وخصومات" href="/products?sort=discount" linkLabel="كل العروض"><Posters products={offers} catalog={products} /></Rail>
           )}
 
           {featured.length > 0 && (
-            <BlurFade><Rail title="المنتجات المميزة" href="/products" linkLabel="عرض الكل"><Posters products={featured} /></Rail></BlurFade>
+            <Rail title="المنتجات المميزة" href="/products" linkLabel="عرض الكل"><Posters products={featured} catalog={products} /></Rail>
           )}
 
           {/* ── PS PLUS: one column per tier, every row a real catalogue item ── */}
           {subscriptions.length > 0 && (
-            <BlurFade>
-              <section>
-                <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
-                  <Image src="/logos/ps-plus.png" alt="" width={640} height={618} sizes="80px" className="h-20 w-auto self-start" />
-                  <div className="flex-1">
-                    <h2 className="font-display text-3xl font-bold text-ink sm:text-5xl">اشتراكات PS Plus</h2>
-                    <p className="mt-2 max-w-xl leading-relaxed text-muted">اختر الباقة والمدة — تفعيل خلال دقائق على حسابك.</p>
-                  </div>
-                  <Button href="/ps-plus" variant="secondary">كل الاشتراكات</Button>
+            <section className="reveal">
+              <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
+                <Image src="/logos/ps-plus.png" alt="" width={640} height={618} sizes="80px" className="h-20 w-auto self-start" />
+                <div className="flex-1">
+                  <h2 className="font-display text-3xl font-bold text-ink sm:text-5xl">اشتراكات PS Plus</h2>
+                  <p className="mt-2 max-w-xl leading-relaxed text-muted">اختر الباقة ونسخة جهازك، والتفعيل خلال دقائق.</p>
                 </div>
+                <Button href="/ps-plus" variant="secondary">كل الاشتراكات</Button>
+              </div>
 
-                <div className={`grid gap-4 ${tiers.length >= 3 ? 'lg:grid-cols-3' : tiers.length === 2 ? 'sm:grid-cols-2' : ''}`}>
-                  {tiers.map(({ tier, plans }, i) => (
-                    <Spotlight key={tier} tone="gold" className="rounded-3xl">
-                      <div className="p-6">
-                        <p className="text-sm font-bold text-gold">PS Plus</p>
-                        <h3 dir="ltr" className="text-end text-3xl font-bold text-ink">{tier}</h3>
-                        <ul className="mt-5 space-y-2">
-                          {plans.map(p => (
-                            <li key={p.id}>
-                              <Link href={`/products/${p.id}`} className="group flex min-h-14 items-center gap-3 rounded-2xl bg-white/5 px-4 text-ink transition-colors hover:bg-gold hover:text-canvas-a">
-                                <span className="min-w-0 flex-1 truncate text-sm font-bold">{p.name}</span>
-                                {p.discount && <span className="text-xs tabular-nums line-through opacity-60">{p.price}</span>}
-                                <span className="shrink-0 text-lg font-bold tabular-nums">{applyDiscount(p.price, p.discount)} <span className="text-xs font-normal">ر.س</span></span>
-                                <ArrowLeft size={16} className="shrink-0 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      {i === tiers.length - 1 && <BorderBeam colorFrom="var(--gold-bg)" colorTo="#fff" size={110} duration={9} />}
-                    </Spotlight>
-                  ))}
-                </div>
-                {untiered.length > 0 && <div className="rail focus-grid mt-6"><Posters products={untiered} /></div>}
-              </section>
-            </BlurFade>
-          )}
-
-          {newest.length > 0 && (
-            <BlurFade><Rail title="وصل حديثاً" href="/products" linkLabel="كل المنتجات"><Posters products={newest} /></Rail></BlurFade>
-          )}
-
-          {/* ── WHY + HOW: bento (after the Aceternity / Magic UI bento grids) ── */}
-          <BlurFade>
-            <section>
-              <h2 className="mb-8 font-display text-3xl font-bold text-ink sm:text-5xl">تشتري وأنت مطمئن</h2>
-              <div className="grid gap-4 md:grid-cols-6">
-                <Spotlight className="rounded-3xl md:col-span-4">
-                  <div className="flex h-full flex-col justify-between gap-10 p-6 sm:p-8">
-                    <ShieldCheck size={40} className="text-accent" aria-hidden="true" />
-                    <div>
-                      <h3 className="text-2xl font-bold text-ink sm:text-3xl">ضمان استبدال مدى الحياة</h3>
-                      <p className="mt-2 max-w-lg leading-relaxed text-muted">في الحالة النادرة التي تواجه فيها أي مشكلة، نستبدل المنتج خلال دقائق بدون أي تعقيدات.</p>
+              <div className={`grid gap-4 ${tiers.length >= 3 ? 'lg:grid-cols-3' : tiers.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+                {tiers.map(({ tier, plans }, i) => (
+                  <Spotlight key={tier} tone="gold" className="rounded-3xl">
+                    <div className="p-6">
+                      <p className="text-sm font-bold text-gold">PS Plus</p>
+                      <h3 dir="ltr" className="text-end text-3xl font-bold text-ink">{tier}</h3>
+                      <ul className="mt-5 space-y-2">
+                        {plans.map(p => <PlanRow key={p.id} plan={p} />)}
+                      </ul>
                     </div>
-                  </div>
-                </Spotlight>
-                <div className="flex flex-col justify-between gap-6 rounded-3xl bg-ink p-6 text-canvas-a sm:p-8 md:col-span-2">
-                  <p className="text-sm font-bold">متجر موثوق منذ</p>
-                  <p dir="ltr" className="text-end text-7xl font-bold leading-none">2017</p>
-                  <Link href="/about" className="inline-flex min-h-11 items-center gap-2 font-bold underline-offset-4 hover:underline">
-                    قصة بيلي ستور <ArrowLeft size={16} aria-hidden="true" />
-                  </Link>
-                </div>
-                {ASSURANCES.map(({ Icon, title, desc }) => (
-                  <Spotlight key={title} className="rounded-3xl md:col-span-2">
-                    <div className="flex h-full flex-col justify-between gap-10 p-6 sm:p-8">
-                      <Icon size={40} className="text-accent" aria-hidden="true" />
-                      <div>
-                        <h3 className="text-2xl font-bold text-ink">{title}</h3>
-                        <p className="mt-2 leading-relaxed text-muted">{desc}</p>
-                      </div>
-                    </div>
+                    {i === tiers.length - 1 && <BorderBeam colorFrom="var(--gold-bg)" colorTo="#fff" size={110} duration={9} />}
                   </Spotlight>
                 ))}
               </div>
-
-              <h2 className="mb-6 mt-16 font-display text-3xl font-bold text-ink sm:text-5xl">كيف تطلب؟</h2>
-              <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {STEPS.map((step, i) => (
-                  <li key={step.title} className="rounded-3xl border border-line p-6">
-                    <span className="block text-5xl font-bold tabular-nums leading-none text-white/20">{i + 1}</span>
-                    <h3 className="mb-1.5 mt-5 text-lg font-bold text-ink">{step.title}</h3>
-                    <p className="text-sm leading-relaxed text-muted">{step.desc}</p>
-                  </li>
-                ))}
-              </ol>
+              {untiered.length > 0 && <div className="rail focus-grid mt-6"><Posters products={untiered} /></div>}
             </section>
-          </BlurFade>
+          )}
+
+          {newest.length > 0 && (
+            <Rail title="وصل حديثاً" href="/products" linkLabel="كل المنتجات"><Posters products={newest} catalog={products} /></Rail>
+          )}
+
+          {upcoming.length > 0 && (
+            <Rail title="احجزها قبل إصدارها" href="/products?sort=newest" linkLabel="كل الجديد"><Posters products={upcoming} catalog={products} /></Rail>
+          )}
+
+          {/* ── WHY + HOW: bento (after the Aceternity / Magic UI bento grids) ── */}
+          <section className="reveal">
+            <h2 className="mb-8 font-display text-3xl font-bold text-ink sm:text-5xl">تشتري وأنت مطمئن</h2>
+            <div className="grid gap-4 md:grid-cols-6">
+              <Spotlight className="rounded-3xl md:col-span-4">
+                <div className="flex h-full flex-col justify-between gap-10 p-6 sm:p-8">
+                  <ShieldCheck size={40} className="text-accent" aria-hidden="true" />
+                  <div>
+                    <h3 className="text-2xl font-bold text-ink sm:text-3xl">ضمان استبدال مدى الحياة</h3>
+                    <p className="mt-2 max-w-lg leading-relaxed text-muted">في الحالة النادرة التي تواجه فيها أي مشكلة، نستبدل المنتج خلال دقائق بدون أي تعقيدات.</p>
+                  </div>
+                </div>
+              </Spotlight>
+              <div className="flex flex-col justify-between gap-6 rounded-3xl bg-ink p-6 text-canvas-a sm:p-8 md:col-span-2">
+                <p className="text-sm font-bold">متجر موثوق منذ</p>
+                <p dir="ltr" className="text-end text-7xl font-bold leading-none">2017</p>
+                <Link href="/about" className="inline-flex min-h-11 items-center gap-2 font-bold underline-offset-4 hover:underline">
+                  قصة بيلي ستور <ArrowLeft size={16} aria-hidden="true" />
+                </Link>
+              </div>
+              {ASSURANCES.map(({ Icon, title, desc }) => (
+                <Spotlight key={title} className="rounded-3xl md:col-span-2">
+                  <div className="flex h-full flex-col justify-between gap-10 p-6 sm:p-8">
+                    <Icon size={40} className="text-accent" aria-hidden="true" />
+                    <div>
+                      <h3 className="text-2xl font-bold text-ink">{title}</h3>
+                      <p className="mt-2 leading-relaxed text-muted">{desc}</p>
+                    </div>
+                  </div>
+                </Spotlight>
+              ))}
+            </div>
+
+            <h2 className="mb-6 mt-16 font-display text-3xl font-bold text-ink sm:text-5xl">كيف تطلب؟</h2>
+            <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="rounded-3xl border border-line p-6">
+                  <span className="block text-5xl font-bold tabular-nums leading-none text-white/20">{i + 1}</span>
+                  <h3 className="mb-1.5 mt-5 text-lg font-bold text-ink">{step.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted">{step.desc}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
 
           {/* ── CONTACT ── */}
-          <BlurFade>
-            <section className="relative overflow-hidden rounded-4xl border border-line bg-surface px-6 py-14 text-center sm:px-10 sm:py-20">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(var(--brand-rgb)/.25),transparent_70%)]" aria-hidden="true" />
-              <div className="relative">
-                <h2 className="font-display text-4xl font-bold text-ink sm:text-6xl">جاهز تبدأ تلعب؟</h2>
-                <p className="mx-auto mt-4 max-w-md text-muted">تواصل معنا الآن واحصل على أفضل صفقة</p>
-                <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-                  <Button href={whatsappLink(GENERAL_INQUIRY)} external variant="whatsapp" size="lg" icon={<WhatsAppIcon />}>واتساب</Button>
-                  <Button href={INSTAGRAM_URL} external variant="secondary" size="lg" icon={<InstagramIcon className="h-5 w-5 text-pink-400" />}>إنستقرام</Button>
-                  <Button href={TELEGRAM_URL} external variant="secondary" size="lg" icon={<TelegramIcon className="h-5 w-5 text-sky-400" />}>تيليجرام</Button>
-                </div>
+          <section className="reveal relative overflow-hidden rounded-4xl border border-line bg-surface px-6 py-14 text-center sm:px-10 sm:py-20">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(var(--brand-rgb)/.25),transparent_70%)]" aria-hidden="true" />
+            <div className="relative">
+              <h2 className="font-display text-4xl font-bold text-ink sm:text-6xl">جاهز تبدأ تلعب؟</h2>
+              <p className="mx-auto mt-4 max-w-md text-muted">تواصل معنا الآن واحصل على أفضل صفقة</p>
+              <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
+                <Button href={whatsappLink(GENERAL_INQUIRY)} external variant="whatsapp" size="lg" icon={<WhatsAppIcon />}>واتساب</Button>
+                <Button href={INSTAGRAM_URL} external variant="secondary" size="lg" icon={<InstagramIcon className="h-5 w-5 text-pink-400" />}>إنستقرام</Button>
+                <Button href={TELEGRAM_URL} external variant="secondary" size="lg" icon={<TelegramIcon className="h-5 w-5 text-sky-400" />}>تيليجرام</Button>
               </div>
-              <BorderBeam size={140} duration={12} />
-            </section>
-          </BlurFade>
+            </div>
+            <BorderBeam size={140} duration={12} />
+          </section>
         </div>
       </main>
 

@@ -15,7 +15,8 @@ npm run dev        # localhost:3000. Run ONE instance only (shared .next cache)
 npm run build      # On Windows stop any running server first (G#23)
 npm run lint
 npx tsc --noEmit   # no npm script for this
-node --experimental-strip-types src/lib/discounts.check.mjs   # discount logic check
+node --experimental-strip-types src/lib/discounts.check.mjs      # discount logic check
+node --experimental-strip-types src/lib/product-meta.check.mjs   # platform, preorder, search, related logic check
 ```
 
 No test suite (deliberately deferred). Verify with `tsc` + `lint` + `build` + manual/browser checks.
@@ -45,10 +46,12 @@ Template in `.env.example`. Real secrets live in `.env` / `.env.local` (gitignor
 
 ## Structure and single sources of truth
 
-- `src/lib/discounts.ts` → `getBestDiscount()`: **the only source** for discount priority (highest matching targeted rule, else global). `ProductCard` relies solely on `product.discount` from `getCatalog()` (`src/lib/catalog.ts`). Any new consumer must pass `discount` or no badge shows.
-- `src/lib/contact.ts`: WhatsApp/Instagram/Telegram links. `src/lib/messages.ts`: `buildInquiryMessage()`.
-- `src/lib/collections.ts`: `/ps5`, `/ps4`, `/ps-plus` pages through one route `src/app/[collection]/page.tsx`. Platform is read from the product name (`[PS5]` / `(PS4)` / both). **A game with no platform tag = PS5 only** (store convention).
-- `src/lib/arabic-names.ts`: Arabic names Saudis search for big English-titled games ("فيفا 26", "بلاك اوبس 7"); used in product `<title>`, a line under the H1, and store search. Hand-kept list; add a row for each big new release.
+- `src/lib/discounts.ts` → `getBestDiscount()`: **the only source** for discount priority (highest matching targeted rule, else global). `ProductCard` relies solely on `product.discount` from `getCatalog()` (`src/lib/catalog.ts`). Any new consumer must pass `discount` or no badge shows. `getCatalog()` **throws on a DB failure on purpose** (ISR then keeps the last good page; an empty result would be cached as an empty shop). Client components get `toCard(product)`, not the full product: descriptions tripled the `/products` payload.
+- `src/lib/product-meta.ts`: everything read out of a product's name/dates: `platformsOf()`, `titleOf()`, `availabilityOf()` (available / preorder / **unknown = game with no release date: no page may promise delivery**), `durationOf()`, `twinOf()` (same item on the other console), `relatedTo()`, and the search text folding (`fold`, `queryTokens`, `matches`). Pure, no runtime imports, so the check file can run it. Store search matches names first, then falls back to descriptions from `/api/search-text`.
+- `getCatalog()` also strips a leftover PREORDER from names and nulls invalid dates, so pages use `product.name` and `product.availability` as they are. Sort by `applyDiscount()`, never by raw `price`.
+- `src/lib/contact.ts`: WhatsApp/Instagram/Telegram links. `src/lib/messages.ts`: `buildInquiryMessage()` (always states the console), `ORDER_LABEL`.
+- `src/lib/collections.ts`: `/ps5`, `/ps4`, `/ps-plus` pages through one route `src/app/[collection]/page.tsx`. Platform is read from the product name (`[PS5]` / `(PS4)` / both). **A game with no platform tag = PS5 only** (store convention); a subscription with no tag = both. PS Plus plans are sold per console at different prices.
+- `src/lib/arabic-names.ts`: Arabic names Saudis search for big English-titled games ("فيفا 26", "بلاك اوبس 7"); used in product `<title>`, a line under the H1, and store search. Hand-kept list; add a row for each big new release. `ALIASES` in the same file are search-only spellings, never shown.
 - Vercel Web Analytics (`<Analytics />` in `layout.tsx`) also counts admin browsing; must be enabled once in the Vercel dashboard (Analytics tab).
 - Order signal: `VisitTracker` sends a beacon to `/api/click` on any wa.me / t.me / ig.me link click; counts live in `contact_clicks` (day, channel, product_id) and show in the admin stats modal. Public endpoint like `/api/views`, so counts can be inflated.
 - Open Graph: always use `og()` from `src/lib/og.ts`. Next replaces a parent's `openGraph` wholesale, so a partial block drops the image/siteName and a missing one shows the home title.
@@ -63,13 +66,13 @@ Template in `.env.example`. Real secrets live in `.env` / `.env.local` (gitignor
 - **STC woff2 files are patched** by `scripts/patch-stc-marks.py` (the original font treats harakat as spacing letters, splitting words like "يُفعّل" mid-word). Re-run it if the font files are ever replaced.
 - **STC font has two weights only: Regular 400 and Bold 700.** Almost everything is Bold; card titles are Regular; **prices stay Bold** (owner decision, do not lighten). Don't reintroduce `font-black/semibold/medium`.
 - `src/components/vendor/` comes from the shadcn CLI (Magic UI / Aceternity). Don't hand-edit (exception: `resizable-navbar.tsx` is deliberately trimmed for performance). Customize via `src/components/fx/index.tsx` and `Navbar.tsx`.
-- `BlurFade` hides content until it enters the viewport via JS. Horizontal scroll containers (`.rail`, `Price`) must be `relative` (otherwise `sr-only` widens the page). Don't change `--chip-bg` to fix border contrast; use a dedicated border.
+- Entrance animation is the CSS `.reveal` class (scroll timeline, no JS; browsers without support show the content as is). It replaced `BlurFade`. Horizontal scroll containers (`.rail`, `Price`) must be `relative` (otherwise `sr-only` widens the page). Don't change `--chip-bg` to fix border contrast; use a dedicated border.
 - After any design migration: grep all of `src/` for old tokens and run a real contrast check (Lighthouse), not just "does the class exist".
 - Do not add a static hero background image (the current hero backdrop is a blurred catalog product cover).
 
 ## Performance and ISR
 
-- `/` ISR 60s; `/products`, `/products/[id]`, `/[collection]` ISR 30s. **Do not read `searchParams` in a Server Component** and do not use `useSearchParams` in `ProductsBrowser` (kills ISR / causes CSR bailout). Filters are read in `useEffect` after mount.
+- `/` ISR 60s; `/products`, `/products/[id]`, `/[collection]` ISR 30s. **Do not read `searchParams` in a Server Component** and do not use `useSearchParams` in `ProductsBrowser` (kills ISR / causes CSR bailout). Filters are read in `useEffect` after mount and written back with `history.replaceState`; the "show more" count lives in `history.state.shown`, so Back lands on the same card.
 - `ProductCard` is server-renderable (no `'use client'`). Don't bring back the module-level `/api/discounts` cache.
 - `/api/discounts`: `s-maxage=30, stale-while-revalidate=120`, so discount changes can lag ~150s (deliberate).
 - Deferred: STC font preload (`next-font-manifest` is empty, root cause undiagnosed), `LazyMotion`, Next 16 upgrade.

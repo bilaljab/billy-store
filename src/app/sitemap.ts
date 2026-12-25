@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { COLLECTIONS } from '@/lib/collections';
+import { getDb, initDb } from '@/lib/db';
 
 // Crawlers (Googlebot etc.) hit /sitemap.xml far more often than a normal page,
 // so cache this for an hour instead of querying Turso on every request.
@@ -12,16 +13,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${SITE_URL}${path}`,
   }));
 
-  try {
-    const { getDb, initDb } = await import('@/lib/db');
-    await initDb();
-    const db = getDb();
-    const result = await db.execute('SELECT id FROM products WHERE deleted_at IS NULL');
-    const productRoutes: MetadataRoute.Sitemap = result.rows.map(r => ({
-      url: `${SITE_URL}/products/${(r as Record<string, unknown>)['id']}`,
-    }));
-    return [...staticRoutes, ...productRoutes];
-  } catch {
-    return staticRoutes;
-  }
+  // A DB failure throws: Next keeps the last good sitemap instead of caching one without products for an hour
+  await initDb();
+  const result = await getDb().execute('SELECT id, updated_at FROM products WHERE deleted_at IS NULL');
+  const productRoutes: MetadataRoute.Sitemap = result.rows.map(r => ({
+    url: `${SITE_URL}/products/${r['id']}`,
+    lastModified: String(r['updated_at'] ?? '').slice(0, 10) || undefined, // YYYY-MM-DD is a valid W3C date
+  }));
+  return [...staticRoutes, ...productRoutes];
 }

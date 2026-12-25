@@ -6,11 +6,12 @@ import { ChevronLeft } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ProductGrid from '@/components/ui/ProductGrid';
+import ProductsBrowser from '@/components/ui/ProductsBrowser';
 import FaqAccordion from '@/components/ui/FaqAccordion';
 import PsPlusTiers from '@/components/ui/PsPlusTiers';
 import Button from '@/components/ui/Button';
 import { WhatsAppIcon } from '@/components/ui/BrandIcons';
-import { getCatalog } from '@/lib/catalog';
+import { getCatalog, toCard } from '@/lib/catalog';
 import { COLLECTIONS, getCollection } from '@/lib/collections';
 import { faqJsonLd } from '@/lib/faqs';
 import { applyDiscount } from '@/lib/discounts';
@@ -41,8 +42,12 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
   const c = getCollection((await params).collection);
   if (!c) notFound();
 
-  const { products, error } = await getCatalog('newest');
-  const items = products.filter(c.match).sort((a, b) => a.price - b.price);
+  const { products } = await getCatalog('newest');
+  const isPlus = c.slug === 'ps-plus';
+  // Plans: cheapest first. Games: latest release first, with what can't be played yet at the end.
+  const items = products.filter(c.match).sort((a, b) => isPlus
+    ? applyDiscount(a.price, a.discount) - applyDiscount(b.price, b.discount)
+    : Number(a.availability !== 'available') - Number(b.availability !== 'available') || (b.release_date ?? '').localeCompare(a.release_date ?? ''));
   const url = `${SITE_URL}/${c.slug}`;
 
   const jsonLd = {
@@ -94,18 +99,20 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
           )}
         </header>
 
-        {c.slug === 'ps-plus' && <PsPlusTiers subscriptions={items} />}
+        {isPlus && <PsPlusTiers subscriptions={items} />}
 
-        <h2 className={c.slug === 'ps-plus' ? 'mb-6 font-display text-3xl font-bold text-ink sm:text-4xl' : 'sr-only'}>
-          {c.slug === 'ps-plus' ? 'كل الاشتراكات' : 'المنتجات'}
+        <h2 className={isPlus ? 'mb-6 font-display text-3xl font-bold text-ink sm:text-4xl' : 'sr-only'}>
+          {isPlus ? 'كل الاشتراكات' : 'المنتجات'}
         </h2>
-        {error || items.length === 0 ? (
+        {items.length === 0 ? (
           <div className="rounded-2xl border border-line bg-surface px-6 py-16 text-center">
-            <p className="mb-6 text-muted">{error ? 'تعذّر تحميل المنتجات. حدّث الصفحة.' : 'لا توجد منتجات هنا حاليًا. راسلنا ونوفر لك ما تبحث عنه.'}</p>
+            <p className="mb-6 text-muted">لا توجد منتجات هنا حاليًا. راسلنا ونوفر لك ما تبحث عنه.</p>
             <Button href={whatsappLink(`مرحباً، أبحث عن ${c.h1}`)} external variant="whatsapp" icon={<WhatsAppIcon />}>راسلنا على واتساب</Button>
           </div>
+        ) : isPlus ? (
+          <ProductGrid products={items.map(toCard)} />
         ) : (
-          <ProductGrid products={items} />
+          <ProductsBrowser products={items.map(toCard)} single />
         )}
 
         <section className="mx-auto mt-20 max-w-3xl">

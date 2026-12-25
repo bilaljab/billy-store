@@ -78,7 +78,7 @@ export default function Footer() {
         </p>
 
         <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-line pt-6 text-xs text-muted sm:flex-row">
-          <p>© 2026 Billy Store. جميع الحقوق محفوظة.</p>
+          <p>© {new Date().getFullYear()} Billy Store. جميع الحقوق محفوظة.</p>
           <p>الدفع بتحويل بنكي أو STC Pay · تسليم رقمي</p>
         </div>
       </div>

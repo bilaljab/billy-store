@@ -244,6 +244,44 @@
   .focus-grid:has(.poster:hover) .poster:not(:hover) { opacity: .4; transform: scale(.98); }
 }
 
+/* Sections rise in as they scroll into view. CSS scroll timeline, no JS: without support, without
+   JavaScript, or with reduced motion the content is simply there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal { animation: riseIn linear both; animation-timeline: view(); animation-range: cover 0px cover 180px; }
+  }
+}
+
+/* Magic UI "magic card": border lit around the pointer (--x/--y set by <Spotlight>) plus a soft inner glow */
+.spotlight {
+  --from: 138 180 255;
+  --to: 31 91 255;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.spotlight-gold { --from: 245 185 58; --to: 255 255 255; }
+@media (hover: hover) {
+  .spotlight:hover {
+    border-color: transparent;
+    background:
+      linear-gradient(var(--surface) 0 0) padding-box,
+      radial-gradient(320px circle at var(--x, 50%) var(--y, 0), rgb(var(--from)), rgb(var(--to)), var(--line) 100%) border-box;
+  }
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity .3s;
+    background: radial-gradient(320px circle at var(--x, 50%) var(--y, 0), rgb(var(--from) / .12), transparent 100%);
+  }
+  .spotlight:hover::before { opacity: 1; }
+}
+
 /* Hero slide progress bar */
 @keyframes fillBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 

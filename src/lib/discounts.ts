@@ -44,6 +44,6 @@ export function getBestDiscount(
   return best;
 }
 
-export function applyDiscount(price: number, discount: AppliedDiscount | null): number {
+export function applyDiscount(price: number, discount: Pick<AppliedDiscount, 'percentage'> | null): number {
   return discount ? Math.round(price * (1 - discount.percentage / 100)) : price;
 }

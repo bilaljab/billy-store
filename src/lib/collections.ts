@@ -1,14 +1,5 @@
 import type { Faq } from './faqs';
-
-/**
- * A game's platforms, read from the catalogue name ("… [PS5]", "… (PS4)", "PS4 & PS5").
- * Store convention: a game whose name carries no platform tag is PS5-only.
- */
-export function platformsOf(name: string): ('PS5' | 'PS4')[] {
-  const ps4 = /\bPS4\b/i.test(name);
-  const ps5 = /\bPS5\b/i.test(name) || !ps4;
-  return [...(ps5 ? ['PS5' as const] : []), ...(ps4 ? ['PS4' as const] : [])];
-}
+import { platformsOf } from './product-meta';
 
 export interface Collection {
   slug: string;
@@ -36,7 +27,7 @@ export const COLLECTIONS: Collection[] = [
       'تشكيلة من أحدث ألعاب سوني 5 (PlayStation 5) بنسخ رقمية، بسعر أقل من المتجر الرسمي بكثير.',
       'تستلم اللعبة على حساب PlayStation جاهز خلال دقائق من تأكيد الدفع، وتلعبها من حسابك أنت على نفس الجهاز.',
     ],
-    match: p => p.category === 'games' && platformsOf(p.name).includes('PS5'),
+    match: p => p.category === 'games' && platformsOf(p).includes('PS5'),
     faqs: [
       DELIVERY_FAQ,
       { q: 'هل ألعاب PS5 تعمل على PS4؟', a: 'لا. نسخة PS5 تعمل على جهاز PS5 فقط. إذا كان جهازك PS4 فاختر نسخة PS4 من نفس اللعبة إن توفرت.' },
@@ -52,7 +43,7 @@ export const COLLECTIONS: Collection[] = [
       'ألعاب سوني 4 (PlayStation 4) بنسخ رقمية، بسعر أقل من المتجر الرسمي بكثير.',
       'تستلم اللعبة على حساب PlayStation جاهز خلال دقائق من تأكيد الدفع، وتلعبها من حسابك أنت على نفس الجهاز.',
     ],
-    match: p => p.category === 'games' && platformsOf(p.name).includes('PS4'),
+    match: p => p.category === 'games' && platformsOf(p).includes('PS4'),
     faqs: [
       DELIVERY_FAQ,
       { q: 'هل ألعاب PS4 تعمل على PS5؟', a: 'أغلب ألعاب PS4 تعمل على PS5 بفضل التوافق مع الإصدارات السابقة، مع استثناءات قليلة تحددها Sony. اسألنا عن اللعبة قبل الشراء إذا لم تكن متأكدًا.' },
@@ -66,7 +57,7 @@ export const COLLECTIONS: Collection[] = [
     description: 'اشتراك بلايستيشن بلس أساسي وإضافي وفاخر (Essential وExtra وDeluxe) بسعر أقل من المتجر الرسمي، مع مقارنة مزايا كل باقة وتفعيل خلال دقائق.',
     h1: 'اشتراك بلايستيشن بلس',
     intro: [
-      'اشتراك بلس (PlayStation Plus) بسعر أقل من المتجر الرسمي، تفعّله على جهازك PS4 أو PS5 خلال دقائق.',
+      'اشتراك بلس (PlayStation Plus) بسعر أقل من المتجر الرسمي، تفعّله على جهازك خلال دقائق. لكل جهاز نسخته وسعره: اختر نسخة PS4 أو PS5 حسب جهازك.',
       'نوفر لك حساب PlayStation جاهزًا بالاشتراك. تفعّله كحساب أساسي على جهازك، فتستفيد من مزايا PS Plus من كل الحسابات المحلية على نفس الجهاز.',
     ],
     match: p => p.category === 'subscription',
@@ -75,7 +66,7 @@ export const COLLECTIONS: Collection[] = [
       { q: 'أي باقة تناسبني؟', a: 'إذا كنت تريد اللعب أونلاين فقط فباقة أساسي تكفي. إذا كنت تريد مكتبة ألعاب تلعب منها بدل شراء كل لعبة فاختر إضافي. فاخر تناسب من يريد الألعاب الكلاسيكية وتجربة الألعاب قبل شرائها.' },
       { q: 'هل توجد باقة Premium؟', a: 'باقة Premium (مع البث السحابي) غير متوفرة في السعودية. أعلى باقة في المنطقة هي فاخر (Deluxe).' },
       { q: 'كيف أفعّل الاشتراك؟', a: 'نرسل لك بيانات حساب PlayStation فيه الاشتراك. تسجّل الدخول به على جهازك وتفعّله كحساب أساسي (Primary)، فتعمل مزايا الاشتراك من حسابك الشخصي أيضًا.' },
-      { q: 'هل يعمل الاشتراك على PS4 وPS5؟', a: 'نعم، اشتراك PS Plus يعمل على الجهازين.' },
+      { q: 'هل يعمل الاشتراك على PS4 وPS5؟', a: 'نوفر الاشتراك للجهازين، ولكل جهاز نسخة خاصة بسعر مختلف. اختر النسخة المكتوب عليها اسم جهازك (PS4 أو PS5)، وإذا لم تكن متأكدًا فراسلنا قبل الشراء.' },
       { q: 'الباقة أو المدة التي أريدها غير موجودة، ماذا أفعل؟', a: 'راسلنا على واتساب بالباقة والمدة المطلوبة، ونرد عليك بالسعر والتوفر.' },
     ],
   },

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { stc } from '@/lib/fonts';
 import { getDb, initDb, col } from '@/lib/db';
@@ -36,6 +36,8 @@ export const metadata: Metadata = {
     apple: '/logos/billy-store-icon.png',
   },
 };
+
+export const viewport: Viewport = { themeColor: '#050506' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const announcement = await getAnnouncement();

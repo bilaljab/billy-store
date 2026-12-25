@@ -4,7 +4,7 @@ import { Flame } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import ProductsBrowser from '@/components/ui/ProductsBrowser';
-import { getCatalog } from '@/lib/catalog';
+import { getCatalog, toCard } from '@/lib/catalog';
 
 // ISR: matches product-detail page's cadence (this is the primary shopping/catalog
 // surface, so price/discount freshness matters as much as on a single product page)
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
-  const { products, globalDiscount, error } = await getCatalog('random');
+  const { products, globalDiscount } = await getCatalog('random');
 
   return (
     <div className="min-h-screen">
@@ -44,7 +44,7 @@ export default async function ProductsPage() {
           </div>
         )}
 
-        <ProductsBrowser products={products} error={error} />
+        <ProductsBrowser products={products.map(toCard)} />
       </main>
 
       <Footer />

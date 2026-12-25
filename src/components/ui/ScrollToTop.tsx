@@ -8,7 +8,14 @@ export default function ScrollToTop() {
   const offset = useOnProductPage() ? 'max-md:bottom-24' : '';
 
   useEffect(() => {
-    const handler = () => setVisible(window.scrollY > 400);
+    // Only while scrolling back up: that is when it's wanted, and otherwise it covers prices on phones
+    let last = window.scrollY;
+    const handler = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setVisible(y > 800 && y < last);
+      last = y;
+    };
     window.addEventListener('scroll', handler, { passive: true });
     return () => window.removeEventListener('scroll', handler);
   }, []);
@@ -16,7 +23,7 @@ export default function ScrollToTop() {
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className={`fixed bottom-6 right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-raised text-ink shadow-float transition-[opacity,transform,border-color] duration-300 hover:border-accent/60 ${offset} ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-10 opacity-0'}`}
+      className={`fixed bottom-6 right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-raised text-ink shadow-float transition-[opacity,transform,visibility,border-color] duration-300 hover:border-accent/60 ${offset} ${visible ? 'translate-y-0 opacity-100' : 'invisible translate-y-10 opacity-0'}`}
       aria-label="العودة لأعلى"
     >
       <ChevronUp size={22} aria-hidden="true" />

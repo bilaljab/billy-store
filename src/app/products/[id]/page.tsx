@@ -1,8 +1,24 @@
-import Navbar from '@/components/layout/Navbar';
 import { cache } from 'react';
 import type { Metadata } from 'next';
-import { platformsOf, collectionFor } from '@/lib/collections';
+import Image from 'next/image';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { CalendarClock, ChevronLeft, CircleCheck, Clock, Eye, Headset, ShieldCheck, Star, Wallet } from 'lucide-react';
+import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
+import ProductActions from '@/components/ui/ProductActions';
+import RelatedProducts from '@/components/ui/RelatedProducts';
+import ProductArt from '@/components/ui/ProductArt';
+import Price from '@/components/ui/Price';
+import Badge from '@/components/ui/Badge';
+import { Backlight, BorderBeam } from '@/components/fx';
+import { getCatalog } from '@/lib/catalog';
+import { getDb } from '@/lib/db';
+import { applyDiscount } from '@/lib/discounts';
+import { buildInquiryMessage, ORDER_LABEL } from '@/lib/messages';
+import { collectionFor } from '@/lib/collections';
 import { arabicNameOf } from '@/lib/arabic-names';
+import { formatDate, platformsOf, titleOf, twinOf } from '@/lib/product-meta';
 import { og } from '@/lib/og';
 
 // ISR: serve from cache, rebuild in background every 30 seconds
@@ -13,73 +29,20 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://billy-store.vercel
 
 // Pre-render all product pages at build time for instant loads
 export async function generateStaticParams() {
-  try {
-    const { getDb, initDb } = await import('@/lib/db');
-    await initDb();
-    const db = getDb();
-    const result = await db.execute('SELECT id FROM products WHERE deleted_at IS NULL');
-    return result.rows.map(r => ({ id: String((r as Record<string, unknown>)['id']) }));
-  } catch {
-    return [];
-  }
+  const { products } = await getCatalog();
+  return products.map(p => ({ id: String(p.id) }));
 }
-import Footer from '@/components/layout/Footer';
-import Link from 'next/link';
-import Image from 'next/image';
-import { notFound } from 'next/navigation';
-import ProductActions from '@/components/ui/ProductActions';
-import RelatedProducts from '@/components/ui/RelatedProducts';
-import ProductArt from '@/components/ui/ProductArt';
-import Price from '@/components/ui/Price';
-import { Backlight, BorderBeam } from '@/components/fx';
-import Badge from '@/components/ui/Badge';
-import { ChevronLeft, CircleCheck, Clock, Eye, Headset, ShieldCheck, Star, Wallet } from 'lucide-react';
-import { getBestDiscount, applyDiscount } from '@/lib/discounts';
-import { buildInquiryMessage } from '@/lib/messages';
 
-// Single DB connection for all data on this page
-// cache() shares one result between generateMetadata and the page component per request
+/**
+ * null = no such product (404). A DB failure throws instead: it used to be swallowed into null,
+ * so one blip turned a live product into a cached 404 that Google could pick up.
+ */
 const getPageData = cache(async (id: string) => {
-  try {
-    const { getDb, initDb, col } = await import('@/lib/db');
-    await initDb();
-    const db = getDb();
-
-    // Run all 3 queries in parallel with single DB connection
-    const [productResult, globalDiscountResult, targetedDiscountResult, viewsResult] = await Promise.all([
-      db.execute({ sql: 'SELECT * FROM products WHERE id = ? AND deleted_at IS NULL', args: [id] }),
-      db.execute({ sql: "SELECT value FROM settings WHERE key = 'discount'", args: [] }),
-      db.execute({ sql: "SELECT value FROM settings WHERE key = 'targeted_discounts'", args: [] }),
-      db.execute({ sql: 'SELECT views FROM product_views WHERE product_id = ?', args: [id] }),
-    ]);
-
-    const r = productResult.rows[0];
-    if (!r) return null;
-
-    const product = {
-      id: Number(col(r, 'id')),
-      name: String(col(r, 'name') ?? ''),
-      description: String(col(r, 'description') ?? ''),
-      price: Number(col(r, 'price')),
-      image: col(r, 'image') ? String(col(r, 'image')) : null,
-      category: String(col(r, 'category') ?? 'games'),
-      featured: Number(col(r, 'featured') ?? 0),
-    };
-
-    // Best applicable discount (targeted beats global) — shared rule in lib/discounts
-    const targeted = targetedDiscountResult.rows[0]
-      ? JSON.parse(String(col(targetedDiscountResult.rows[0], 'value')))
-      : [];
-    const global = globalDiscountResult.rows[0]
-      ? JSON.parse(String(col(globalDiscountResult.rows[0], 'value')))
-      : null;
-    const discount = getBestDiscount(product, targeted, global);
-
-    const vRow = viewsResult.rows[0];
-    const views = vRow ? Number((vRow as Record<string, unknown>)['views'] ?? 0) : 0;
-
-    return { product, discount, views };
-  } catch { return null; }
+  const { products } = await getCatalog();
+  const product = products.find(p => String(p.id) === id);
+  if (!product) return null;
+  const result = await getDb().execute({ sql: 'SELECT views FROM product_views WHERE product_id = ?', args: [product.id] });
+  return { product, catalog: products, views: Number(result.rows[0]?.['views'] ?? 0) };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -88,16 +51,22 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!data) return {};
 
   const { product } = data;
-  // cut at a word boundary so the snippet doesn't end mid-word
-  const d = product.description;
-  const description = d
-    ? d.length <= 155 ? d : d.slice(0, 155).replace(/\s+\S*$/, '') + '…'
-    : `تسوق ${product.name} بأفضل سعر من بيلي ستور — تسليم رقمي بدون انتظار.`;
+  const ar = arabicNameOf(product.name);
+  // Our own price and terms, not the PSN blurb every reseller shows; people search "سعر فيفا 27"
+  const price = applyDiscount(product.price, product.discount);
+  const description = [
+    `سعر ${ar ? `${ar} (${titleOf(product.name)})` : titleOf(product.name)} لجهاز ${platformsOf(product).join(' و')}: ${price} ر.س${product.discount ? ` بدل ${product.price}` : ''}.`,
+    product.availability === 'unknown'
+      ? 'اسألنا على واتساب عن التوفر.'
+      : product.availability === 'preorder'
+      ? `طلب مسبق${product.release_date ? `، تصدر اللعبة في ${formatDate(product.release_date)}` : ''}.`
+      : 'تسليم رقمي خلال دقائق.',
+    'الدفع بتحويل بنكي أو STC Pay، مع ضمان استبدال مدى الحياة.',
+  ].join(' ');
   // keep "<name> | Billy Store" within ~60 chars
   const shortName = product.name.length > 48 ? product.name.slice(0, 47).replace(/\s+\S*$/, '') + '…' : product.name;
   const url = `${SITE_URL}/products/${product.id}`;
   const image = product.image || `${SITE_URL}/logos/billy-store-icon.png`;
-  const ar = arabicNameOf(product.name);
 
   return {
     title: ar ? `${ar} - ${shortName} | Billy Store` : `${shortName} | Billy Store`,
@@ -112,27 +81,43 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const data = await getPageData(id);
   if (!data) notFound();
 
-  const { product, discount, views } = data;
-  const categoryLabel = product.category === 'subscription' ? 'اشتراك PS Plus' : 'لعبة PlayStation';
-  const discountedPrice = discount ? applyDiscount(product.price, discount) : null;
-  const waMsg = encodeURIComponent(buildInquiryMessage(product.name, discountedPrice ?? product.price));
-
+  const { product, catalog, views } = data;
+  const { discount, availability } = product;
+  const preorder = availability === 'preorder';
+  const unknown = availability === 'unknown';
   const isSub = product.category === 'subscription';
-  const platform = platformsOf(product.name).join(' و');
+  const categoryLabel = isSub ? 'اشتراك PS Plus' : 'لعبة PlayStation';
+  const finalPrice = applyDiscount(product.price, discount);
+  const message = buildInquiryMessage(product, finalPrice);
+
+  const platforms = platformsOf(product);
+  const platform = platforms.join(isSub ? ' أو ' : ' و');
+  const twin = twinOf(product, catalog);
+  const versions = twin ? [product, twin].sort((a, b) => platformsOf(b)[0].localeCompare(platformsOf(a)[0])) : [];
   const collection = collectionFor(product);
   const productUrl = `${SITE_URL}/products/${product.id}`;
-  const finalPrice = discountedPrice ?? product.price;
   const ar = arabicNameOf(product.name);
+  const released = product.release_date ? formatDate(product.release_date) : null;
+  const gameName = ar ? `لعبة ${ar} (${product.name})` : product.name;
+
   // Store-specific lead line: the PSN description is the same text every reseller shows
   const lead = isSub
-    ? `${product.name} على حساب PlayStation جاهز، بسعر ${finalPrice} ر.س بدل سعر المتجر الرسمي. تفعّله على جهازك PS4 أو PS5 خلال دقائق من تأكيد الدفع.`
-    : `${ar ? `لعبة ${ar} (${product.name})` : product.name} نسخة رقمية لجهاز ${platform} على حساب PlayStation جاهز، بسعر ${finalPrice} ر.س. تستلمها خلال دقائق من تأكيد الدفع وتلعبها من حسابك أنت.`;
+    ? `${product.name} على حساب PlayStation جاهز، بسعر ${finalPrice} ر.س بدل سعر المتجر الرسمي. تفعّله على جهازك ${platform} خلال دقائق من تأكيد الدفع.`
+    : preorder
+      ? `${gameName} طلب مسبق لجهاز ${platform} على حساب PlayStation جاهز، بسعر ${finalPrice} ر.س.${released ? ` تصدر اللعبة في ${released}.` : ''}`
+      : unknown
+        ? `${gameName} نسخة رقمية لجهاز ${platform} على حساب PlayStation جاهز، بسعر ${finalPrice} ر.س. اسألنا على واتساب عن التوفر قبل الدفع.`
+        : `${gameName} نسخة رقمية لجهاز ${platform} على حساب PlayStation جاهز، بسعر ${finalPrice} ر.س. تستلمها خلال دقائق من تأكيد الدفع وتلعبها من حسابك أنت.`;
+  const delivery = preorder ? 'اللعبة لم تصدر بعد. اسألنا على واتساب عن موعد التسليم' : unknown ? 'اسألنا على واتساب عن التوفر' : 'خلال دقائق من تأكيد الدفع';
+  // Owner's terms: a preorder is paid when it is booked, not at release
+  const payment = preorder ? 'عند الحجز، بتحويل بنكي أو STC Pay' : 'تحويل بنكي أو STC Pay';
   const specs = [
     ['النوع', isSub ? 'اشتراك PlayStation Plus' : 'لعبة رقمية'],
-    ['المنصة', isSub ? 'PS4 وPS5' : platform],
+    ['الجهاز', platform],
+    ...(released && !isSub ? [['تاريخ الإصدار', released]] : []),
     ['طريقة التسليم', 'حساب PlayStation جاهز، يُفعَّل كحساب أساسي'],
-    ['وقت التسليم', 'خلال دقائق من تأكيد الدفع'],
-    ['الدفع', 'تحويل بنكي أو STC Pay'],
+    ['وقت التسليم', delivery],
+    ['الدفع', payment],
     ['الضمان', 'استبدال مدى الحياة'],
   ];
 
@@ -142,15 +127,17 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
       {
         '@type': 'Product',
         name: product.name,
+        sku: String(product.id),
         description: product.description || lead,
         image: [product.image || `${SITE_URL}/logos/billy-store-icon.png`],
         category: categoryLabel,
+        ...(product.release_date && { releaseDate: product.release_date.slice(0, 10) }),
         offers: {
           '@type': 'Offer',
           url: productUrl,
           priceCurrency: 'SAR',
           price: finalPrice,
-          availability: 'https://schema.org/InStock',
+          ...(!unknown && { availability: `https://schema.org/${preorder ? 'PreOrder' : 'InStock'}` }),
           seller: { '@type': 'Organization', name: 'Billy Store' },
         },
       },
@@ -167,9 +154,13 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     ],
   };
   const assurances = [
-    { Icon: Clock, text: 'تسليم رقمي خلال دقائق بعد تأكيد الدفع' },
+    preorder
+      ? { Icon: CalendarClock, text: released ? `تصدر اللعبة في ${released}` : 'اللعبة لم تصدر بعد' }
+      : unknown
+      ? { Icon: Clock, text: 'اسألنا عن التوفر قبل الدفع' }
+      : { Icon: Clock, text: 'تسليم رقمي خلال دقائق بعد تأكيد الدفع' },
     { Icon: ShieldCheck, text: 'ضمان استبدال مدى الحياة' },
-    { Icon: Wallet, text: 'الدفع بتحويل بنكي أو STC Pay' },
+    { Icon: Wallet, text: `الدفع ${preorder ? 'عند الحجز ' : ''}بتحويل بنكي أو STC Pay` },
     { Icon: Headset, text: 'دعم على مدار الساعة عبر واتساب' },
   ];
 
@@ -191,11 +182,11 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
 
         <div className="relative mx-auto max-w-6xl px-4 pb-20 pt-24 sm:px-6 sm:pt-28">
           <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-1.5 text-sm text-muted">
-            <Link href="/" className="inline-flex min-h-11 items-center transition-colors hover:text-ink">الرئيسية</Link>
-            <ChevronLeft size={14} aria-hidden="true" />
-            <Link href={collection ? `/${collection.slug}` : '/products'} className="inline-flex min-h-11 items-center transition-colors hover:text-ink">{collection ? collection.h1 : 'المنتجات'}</Link>
-            <ChevronLeft size={14} aria-hidden="true" />
-            <span className="line-clamp-1 font-bold text-ink" aria-current="page">{product.name}</span>
+            <Link href="/" className="inline-flex min-h-11 shrink-0 items-center transition-colors hover:text-ink">الرئيسية</Link>
+            <ChevronLeft size={14} className="shrink-0" aria-hidden="true" />
+            <Link href={collection ? `/${collection.slug}` : '/products'} className="inline-flex min-h-11 shrink-0 items-center transition-colors hover:text-ink">{collection ? collection.h1 : 'المنتجات'}</Link>
+            <ChevronLeft size={14} className="shrink-0" aria-hidden="true" />
+            <span className="line-clamp-1 font-bold text-ink" aria-current="page"><bdi>{titleOf(product.name)}</bdi></span>
           </nav>
 
           <div className="grid items-start gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-12">
@@ -211,6 +202,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
               <div>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge variant={isSub ? 'gold' : 'category'}>{categoryLabel}</Badge>
+                  <Badge>لجهاز {platform}</Badge>
                   {product.featured === 1 && (
                     <Badge variant="gold" icon={<Star size={14} fill="currentColor" aria-hidden="true" />}>منتج مميز</Badge>
                   )}
@@ -222,21 +214,54 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                     </span>
                   )}
                 </div>
-                <h1 className="font-display text-4xl font-bold leading-[1.3] text-ink sm:text-5xl sm:leading-tight">{product.name}</h1>
+                <h1 className="font-display text-4xl font-bold leading-[1.3] text-ink sm:text-5xl sm:leading-tight"><bdi>{product.name}</bdi></h1>
                 {ar && <p className="mt-2 text-xl font-bold text-muted">{ar}</p>}
               </div>
+
+              {/* PS4 and PS5 versions are separate products at different prices: make sure nobody buys the wrong one */}
+              {twin && (
+                <nav aria-label="اختر جهازك">
+                  <p className="mb-2 text-sm font-bold text-ink">أي جهاز عندك؟</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {versions.map(v => {
+                      const body = (
+                        <>
+                          <span dir="ltr" className="text-lg font-bold">{platformsOf(v)[0]}</span>
+                          <span className="text-sm tabular-nums">{applyDiscount(v.price, v.discount)} ر.س</span>
+                        </>
+                      );
+                      const box = 'flex min-h-14 items-center justify-between rounded-2xl border px-4';
+                      return v.id === product.id
+                        ? <span key={v.id} aria-current="page" className={`${box} border-ink bg-ink text-canvas-a`}>{body}</span>
+                        : <Link key={v.id} href={`/products/${v.id}`} className={`${box} border-line bg-surface/80 text-ink transition-colors hover:border-ink`}>{body}</Link>;
+                    })}
+                  </div>
+                </nav>
+              )}
 
               <div className="relative rounded-3xl border border-line bg-surface/80 p-6 backdrop-blur-sm">
                 <BorderBeam size={100} duration={9} />
                 <Price price={product.price} discount={discount} size="lg" />
                 {discount && <p className="mt-3 text-sm font-bold text-sale">{discount.label}</p>}
-                <p className="mt-3 flex items-center gap-2 text-sm text-green-400">
-                  <CircleCheck size={16} aria-hidden="true" />
-                  متوفر — تسليم رقمي سريع
-                </p>
+                {preorder ? (
+                  <p className="mt-3 flex items-center gap-2 text-sm text-accent">
+                    <CalendarClock size={16} aria-hidden="true" />
+                    طلب مسبق{released && ` — تصدر اللعبة في ${released}`}
+                  </p>
+                ) : unknown ? (
+                  <p className="mt-3 flex items-center gap-2 text-sm text-accent">
+                    <Clock size={16} aria-hidden="true" />
+                    اسألنا على واتساب عن التوفر
+                  </p>
+                ) : (
+                  <p className="mt-3 flex items-center gap-2 text-sm text-green-400">
+                    <CircleCheck size={16} aria-hidden="true" />
+                    متوفر — تسليم رقمي سريع
+                  </p>
+                )}
               </div>
 
-              <ProductActions product={{ id: product.id, name: product.name, price: discountedPrice ?? product.price }} waMsg={waMsg} />
+              <ProductActions product={{ id: product.id, name: product.name, price: finalPrice }} message={message} orderLabel={ORDER_LABEL[availability]} />
 
               <ul className="divide-y divide-line rounded-3xl border border-line">
                 {assurances.map(({ Icon, text }) => (
@@ -272,7 +297,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 <p className="max-w-prose leading-loose text-muted">
                   {isSub
                     ? 'نوفر لك بيانات حساب PlayStation جاهز بالاشتراك المطلوب. تسجّل الدخول به وتفعّله كحساب أساسي (Primary) على جهازك، فتستفيد من مزايا PS Plus من كل الحسابات المحلية على نفس الجهاز.'
-                    : 'بعد إتمام الدفع نرسل لك بيانات حساب PlayStation جاهز يحتوي على اللعبة. تسجّل الدخول به وتفعّله كحساب أساسي (Primary) على جهازك، ثم تحمّل اللعبة وتلعبها من حسابك أنت.'}
+                    : `${preorder ? 'نرسل' : 'بعد إتمام الدفع نرسل'} لك بيانات حساب PlayStation جاهز يحتوي على اللعبة. تسجّل الدخول به وتفعّله كحساب أساسي (Primary) على جهازك، ثم تحمّل اللعبة وتلعبها من حسابك أنت.`}
                   {' '}
                   <Link href="/faq" className="font-bold text-accent underline-offset-4 hover:underline">تفاصيل أكثر في الأسئلة الشائعة</Link>
                 </p>
@@ -280,7 +305,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
             </div>
           </div>
 
-          <RelatedProducts currentId={product.id} category={product.category} />
+          <RelatedProducts product={product} catalog={catalog} />
         </div>
       </main>
       <Footer />

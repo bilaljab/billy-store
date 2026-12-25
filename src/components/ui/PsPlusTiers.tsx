@@ -1,6 +1,6 @@
-import Link from 'next/link';
-import { Check, Minus, ArrowLeft } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import Button from './Button';
+import PlanRow from './PlanRow';
 import { WhatsAppIcon } from './BrandIcons';
 import { TIERS, BENEFITS, includes, tierOf } from '@/lib/psplus';
 import { applyDiscount } from '@/lib/discounts';
@@ -10,7 +10,7 @@ import type { CatalogProduct } from '@/lib/catalog';
 /** PS Plus tiers (Saudi region) with prices from the catalogue, plus a benefit comparison table. */
 export default function PsPlusTiers({ subscriptions }: { subscriptions: CatalogProduct[] }) {
   const plans = (key: string) =>
-    subscriptions.filter(p => tierOf(p.name)?.key === key).sort((a, b) => a.price - b.price);
+    subscriptions.filter(p => tierOf(p.name)?.key === key).sort((a, b) => applyDiscount(a.price, a.discount) - applyDiscount(b.price, b.discount));
 
   return (
     <>
@@ -40,17 +40,7 @@ export default function PsPlusTiers({ subscriptions }: { subscriptions: CatalogP
                 <div className="mt-auto pt-6">
                   {list.length > 0 ? (
                     <ul className="space-y-2">
-                      {list.map(p => (
-                        <li key={p.id}>
-                          <Link href={`/products/${p.id}`}
-                            className="group flex min-h-14 items-center gap-3 rounded-2xl bg-white/5 px-4 text-ink transition-colors hover:bg-gold hover:text-canvas-a">
-                            <span className="min-w-0 flex-1 truncate text-sm font-bold">{p.name}</span>
-                            {p.discount && <span className="text-xs tabular-nums line-through opacity-60">{p.price}</span>}
-                            <span className="shrink-0 text-lg font-bold tabular-nums">{applyDiscount(p.price, p.discount)} <span className="text-xs font-normal">ر.س</span></span>
-                            <ArrowLeft size={16} className="shrink-0 transition-transform group-hover:-translate-x-1" aria-hidden="true" />
-                          </Link>
-                        </li>
-                      ))}
+                      {list.map(p => <PlanRow key={p.id} plan={p} />)}
                     </ul>
                   ) : (
                     <Button href={whatsappLink(`مرحباً، أريد سعر اشتراك PS Plus ${tier.en}`)} external variant="whatsapp" icon={<WhatsAppIcon />} className="w-full">

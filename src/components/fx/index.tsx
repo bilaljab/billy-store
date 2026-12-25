@@ -9,9 +9,7 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Marquee as VendorMarquee } from '@/components/vendor/marquee';
 import { BorderBeam as VendorBorderBeam } from '@/components/vendor/border-beam';
-import { MagicCard } from '@/components/vendor/magic-card';
 import { NumberTicker as VendorNumberTicker } from '@/components/vendor/number-ticker';
-import { BlurFade as VendorBlurFade } from '@/components/vendor/blur-fade';
 import { Backlight as VendorBacklight } from '@/components/vendor/backlight';
 import { cn } from '@/lib/utils';
 
@@ -41,32 +39,33 @@ export function BorderBeam({ size = 90, duration = 8, colorFrom = 'var(--accent)
   return <VendorBorderBeam size={size} duration={duration} colorFrom={colorFrom} colorTo={colorTo} delay={delay} />;
 }
 
-/** Magic UI magic-card: pointer-following glow and lit border. */
+/**
+ * Pointer-following glow and lit border, after Magic UI's magic-card. Drawn in CSS (`.spotlight`);
+ * the only JS is handing it the pointer position, so a card costs nothing until it is hovered.
+ */
 export function Spotlight({ children, className, tone = 'accent' }: { children: ReactNode; className?: string; tone?: 'accent' | 'gold' }) {
-  const from = tone === 'gold' ? 'rgb(245 185 58)' : 'rgb(138 180 255)';
-  const to = tone === 'gold' ? 'rgb(255 255 255)' : 'rgb(31 91 255)';
   return (
-    <MagicCard className={cn('h-full', className)} gradientFrom={from} gradientTo={to}
-      gradientColor={tone === 'gold' ? 'rgb(245 185 58 / .12)' : 'rgb(138 180 255 / .12)'} gradientOpacity={1} gradientSize={320}>
+    <div className={cn('spotlight h-full', tone === 'gold' && 'spotlight-gold', className)}
+      onPointerMove={e => {
+        const box = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty('--x', `${e.clientX - box.left}px`);
+        e.currentTarget.style.setProperty('--y', `${e.clientY - box.top}px`);
+      }}>
       {children}
-    </MagicCard>
+    </div>
   );
 }
 
-/** Magic UI number ticker. */
+/**
+ * Magic UI number ticker. It renders "0" until it is animated, so crawlers and screen readers
+ * get the real number from a separate element.
+ */
 export function NumberTicker({ value, className }: { value: number; className?: string }) {
-  return <VendorNumberTicker value={value} className={cn('tracking-normal text-inherit dark:text-inherit', className)} />;
-}
-
-/** Magic UI blur fade, triggered when the block scrolls into view. */
-export function BlurFade({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className}>{children}</div>;
-  // blur 0: animating `filter` over whole rails/grids is costly; opacity + y is enough.
   return (
-    <VendorBlurFade inView direction="up" offset={14} blur="0px" duration={0.55} delay={delay} className={className}>
-      {children}
-    </VendorBlurFade>
+    <>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden="true"><VendorNumberTicker value={value} className={cn('tracking-normal text-inherit dark:text-inherit', className)} /></span>
+    </>
   );
 }
 

@@ -10,7 +10,7 @@ export default function Rail({ title, href, linkLabel, children }: { title: stri
   const scroll = (dir: 1 | -1) => track.current?.scrollBy({ left: -dir * track.current.clientWidth * 0.85, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
   return (
-    <section>
+    <section className="reveal">
       <div className="mb-5 flex items-end justify-between gap-4">
         <h2 className="font-display text-2xl font-bold text-ink sm:text-4xl">{title}</h2>
         <div className="flex shrink-0 items-center gap-2">

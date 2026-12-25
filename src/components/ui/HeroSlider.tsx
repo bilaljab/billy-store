@@ -9,8 +9,10 @@ import ProductArt from './ProductArt';
 import { WhatsAppIcon } from './BrandIcons';
 import { BorderBeam } from '@/components/fx';
 import { applyDiscount } from '@/lib/discounts';
-import { buildInquiryMessage } from '@/lib/messages';
+import { buildInquiryMessage, ORDER_LABEL } from '@/lib/messages';
 import { whatsappLink } from '@/lib/contact';
+import { titleOf } from '@/lib/product-meta';
+import PlatformTags from './PlatformTags';
 import type { CatalogProduct } from '@/lib/catalog';
 
 const SLIDE_MS = 7000;
@@ -72,19 +74,20 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
             exit={reduce ? undefined : { opacity: 0, y: -12 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="max-md:order-2">
-            <p className={`mb-3 text-sm font-bold ${isSub ? 'text-gold' : 'text-accent'}`}>
-              {isSub ? 'اشتراك PS Plus' : 'لعبة PlayStation'}{product.featured === 1 && ' · مميز'}
+            <p className={`mb-3 flex items-center gap-3 text-sm font-bold ${isSub ? 'text-gold' : 'text-accent'}`}>
+              <span>{isSub ? 'اشتراك PS Plus' : 'لعبة PlayStation'}{product.featured === 1 && ' · مميز'}</span>
+              <PlatformTags product={product} />
             </p>
             <h2 className="font-display text-4xl font-bold leading-[1.3] text-ink sm:text-6xl sm:leading-tight lg:text-7xl lg:leading-[1.2]">
-              {product.name}
+              <bdi>{titleOf(product.name)}</bdi>
             </h2>
             {product.description && (
               <p className="mt-4 line-clamp-2 max-w-xl leading-relaxed text-ink/75 max-sm:text-sm">{product.description}</p>
             )}
             <Price price={product.price} discount={product.discount} size="lg" className="mt-6" />
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Button href={whatsappLink(buildInquiryMessage(product.name, finalPrice))} external size="lg" icon={<WhatsAppIcon />}>
-                اطلب الآن
+              <Button href={whatsappLink(buildInquiryMessage(product, finalPrice))} external size="lg" icon={<WhatsAppIcon />}>
+                {ORDER_LABEL[product.availability]}{product.availability === 'available' && ' الآن'}
               </Button>
               <Button href={`/products/${product.id}`} variant="secondary" size="lg">تفاصيل المنتج</Button>
             </div>
@@ -104,9 +107,9 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
         </AnimatePresence>
       </div>
 
-      {/* Thumbnails + controls */}
+      {/* Thumbnails + controls. The left padding keeps the "next" arrow clear of the floating WhatsApp button. */}
       {count > 1 && (
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 pb-8 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 pb-8 sm:px-6 md:pl-24 lg:pr-8 min-[90rem]:pl-8">
           <button onClick={() => go(index - 1)} aria-label="المنتج السابق"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-ink backdrop-blur-sm transition-colors hover:bg-white/20 max-sm:hidden">
             <ChevronRight size={20} aria-hidden="true" />
@@ -122,7 +125,8 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
                       <ProductArt product={p} sizes="64px" />
                     </span>
                     <span className="min-w-0 max-sm:hidden">
-                      <span className="block truncate text-sm font-bold text-ink">{p.name}</span>
+                      {/* ltr: an RTL box cuts off the beginning of a long Latin title */}
+                      <span dir="ltr" className="block truncate text-end text-sm font-bold text-ink">{titleOf(p.name)}</span>
                       <span className="block text-xs tabular-nums text-muted">{applyDiscount(p.price, p.discount)} ر.س</span>
                     </span>
                   </span>

@@ -17,10 +17,19 @@ export default function WhatsAppFloat() {
   // The buy bar already is the WhatsApp action there, so the float would only duplicate it
   const offset = useOnProductPage() ? 'max-md:hidden' : '';
 
+  // On a phone the first screen already carries its own order button and this one sat on top of it,
+  // so there it waits for the first scroll. On wider screens the hero leaves room for it.
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 1500);
-    return () => clearTimeout(t);
-  }, []);
+    const show = () => setVisible(true);
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      const t = setTimeout(show, 1500);
+      return () => clearTimeout(t);
+    }
+    const sync = () => setVisible(window.scrollY > window.innerHeight * 0.6);
+    sync();
+    window.addEventListener('scroll', sync, { passive: true });
+    return () => window.removeEventListener('scroll', sync);
+  }, [pathname]);
 
   if (inAdmin) return null;
 
@@ -31,7 +40,7 @@ export default function WhatsAppFloat() {
       rel="noopener noreferrer"
       title="تواصل معنا على واتساب"
       aria-label="تواصل معنا على واتساب"
-      className={`fixed bottom-6 left-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white shadow-float transition-[opacity,transform,background-color] duration-500 hover:scale-105 hover:bg-green-500 ${offset} ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-10 opacity-0'}`}
+      className={`fixed bottom-6 left-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white shadow-float transition-[opacity,transform,visibility,background-color] duration-300 hover:scale-105 hover:bg-green-500 ${offset} ${visible ? 'translate-y-0 opacity-100' : 'invisible translate-y-10 opacity-0'}`}
     >
       <WhatsAppIcon className="h-7 w-7" />
     </a>

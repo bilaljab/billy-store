@@ -11,11 +11,14 @@ import {
 import { WhatsAppIcon, InstagramIcon, TelegramIcon } from '@/components/ui/BrandIcons';
 import { WHATSAPP_URL, INSTAGRAM_URL, TELEGRAM_URL } from '@/lib/contact';
 
+// Console first: it decides what a shopper can buy. No home link, the logo is one.
 const LINKS = [
-  { link: '/', name: 'الرئيسية' },
   { link: '/products', name: 'المتجر' },
+  { link: '/ps5', name: 'ألعاب PS5' },
+  { link: '/ps4', name: 'ألعاب PS4' },
+  { link: '/ps-plus', name: 'PS Plus' },
+  { link: '/faq', name: 'الأسئلة' },
   { link: '/about', name: 'من نحن' },
-  { link: '/faq', name: 'الأسئلة الشائعة' },
 ];
 
 const CHANNELS = [
@@ -86,7 +89,7 @@ export default function Navbar() {
   // tree (error #418). Resolving the active link only after mount keeps both renders identical.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const isActive = (href: string) => mounted && (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const isActive = (href: string) => mounted && pathname.startsWith(href);
 
   const channels = (
     <div className="relative z-20 flex items-center">
@@ -111,13 +114,13 @@ export default function Navbar() {
           <Logo />
           {/* Own links instead of the vendor NavItems: it renders plain <a> (full page reloads)
               and has no current-page state. Same sliding hover pill, via next/link. */}
-          <div className="absolute inset-0 flex items-center justify-center gap-1" onMouseLeave={() => setHovered(null)}>
+          <div className="flex flex-1 items-center justify-center" onMouseLeave={() => setHovered(null)}>
             {LINKS.map(item => {
               const active = isActive(item.link);
               return (
                 <Link key={item.link} href={item.link} aria-current={active ? 'page' : undefined}
                   onMouseEnter={() => setHovered(item.link)}
-                  className={`relative rounded-full px-4 py-2 text-sm font-bold transition-colors ${active ? 'text-ink' : 'text-ink/65 hover:text-ink'}`}>
+                  className={`relative whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold transition-colors ${active ? 'text-ink' : 'text-ink/65 hover:text-ink'}`}>
                   {hovered === item.link && (
                     <motion.span layoutId="nav-hover" className="absolute inset-0 rounded-full bg-white/10"
                       transition={{ type: 'spring', stiffness: 400, damping: 35 }} />

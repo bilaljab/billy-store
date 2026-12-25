@@ -35,6 +35,7 @@ const NAMES: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/Assassin's Creed Valhalla/i, 'اساسنز كريد فالهالا'],
   [/Assassin's Creed/i, 'اساسنز كريد'],
   [/WWE 2K(\d{2})/i, m => `المصارعة WWE 2K${m[1]}`],
+  [/Modern Warfare 4\b/i, 'مودرن وارفير 4'],
   [/Modern Warfare (III|3)\b/i, 'مودرن وارفير 3'],
   [/Modern Warfare (II|2)\b/i, 'مودرن وارفير 2'],
   [/Modern Warfare/i, 'مودرن وارفير'],
@@ -74,6 +75,58 @@ const NAMES: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/Split Fiction/i, 'سبليت فيكشن'],
   [/A Way Out/i, 'اي واي اوت'],
   [/Red Dead Redemption/i, 'ريد ديد ريدمبشن'],
+  [/Tomb Raider/i, 'تومب رايدر'],
+  [/\bBully\b/i, 'بولي'],
+  [/Attack on Titan (\d)/i, m => `هجوم العمالقة ${m[1]}`],
+  [/Marvel.s Wolverine/i, 'وولفرين'],
+  [/ASTRO BOT/i, 'استرو بوت'],
+  [/Stellar Blade/i, 'ستيلر بليد'],
+  [/Demon Slayer/i, 'قاتل الشياطين'],
+  [/BLEACH/i, 'بليتش'],
+  [/FINAL FANTASY/i, 'فاينل فانتسي'],
+  [/Dark Souls/i, 'دارك سولز'],
+  [/Devil May Cry 5/i, 'ديفل ماي كراي 5'],
+  [/Harry Potter/i, 'هاري بوتر'],
+  [/STAR WARS/i, 'ستار وورز'],
+  [/Sleeping Dogs/i, 'سليبنق دوقز'],
+  [/Outlast/i, 'اوت لاست'],
+  [/The Forest/i, 'ذا فورست'],
+  [/Until Dawn 2/i, 'انتل داون 2'],
+  [/Injustice 3/i, 'انجستس 3'],
+  [/Cuphead/i, 'كب هيد'],
+  [/Little Nightmares/i, 'ليتل نايتميرز'],
+  [/Flight Simulator/i, 'محاكي الطيران'],
+  [/\b007\b/, 'جيمس بوند 007'],
+];
+
+/** Search-only synonyms (abbreviations, nicknames, other spellings); never displayed. */
+const ALIASES: [RegExp, string][] = [
+  [/PS Plus Essential/i, 'اساسي اسنشال ايسنشال'],
+  [/PS Plus Extra/i, 'اضافي اكسترا'],
+  [/PS Plus Deluxe/i, 'فاخر ديلوكس ديلكس'],
+  [/\bLEGO\b/i, 'ليقو'],
+  [/Grand Theft Auto/i, 'gta قتا جي تي اي حرامي السيارات'],
+  [/EA SPORTS FC/i, 'fifa fc كرة قدم كورة'],
+  [/Call of Duty/i, 'cod كود كولد'],
+  [/Black Ops/i, 'bo بلاك اوبس'],
+  [/Modern Warfare/i, 'mw'],
+  [/Red Dead Redemption/i, 'rdr رد ديد'],
+  [/God of War/i, 'gow قود اوف وور'],
+  [/Resident Evil/i, 're ريزدنت ايفل'],
+  [/Elden Ring/i, 'ايلدن رينق'],
+  [/Hogwarts/i, 'هاري بوتر هوقوورتس'],
+  [/Assassin/i, 'اساسن كريد'],
+  [/Need for Speed/i, 'nfs'],
+  [/The Last of Us/i, 'tlou لاست اوف اس'],
+  [/Mortal Kombat/i, 'mk'],
+  [/WWE/i, 'مصارعة المصارعة'],
+  [/NBA/i, 'كرة سلة السلة'],
+  [/TopSpin/i, 'تنس'],
+  [/Yakuza|Like a Dragon/i, 'ياكوزا'],
+  [/Persona/i, 'بيرسونا'],
+  [/Minecraft/i, 'ماينكرافت'],
+  [/Ghost of/i, 'قوست'],
+  [/Attack on Titan/i, 'اتاك اون تايتن'],
 ];
 
 export function arabicNameOf(name: string): string | null {
@@ -82,4 +135,19 @@ export function arabicNameOf(name: string): string | null {
     if (m) return typeof ar === 'string' ? ar : ar(m);
   }
   return null;
+}
+
+/**
+ * Everything a shopper might type for a product: its name, every matching Arabic name and synonym
+ * (not only the displayed one: Black Ops 7 is also "كول اوف ديوتي"), and the console.
+ */
+export function searchNames(p: { name: string; category: string }): string {
+  const arabic = NAMES.flatMap(([re, ar]) => {
+    const m = p.name.match(re);
+    return m ? [typeof ar === 'string' ? ar : ar(m)] : [];
+  });
+  const aliases = ALIASES.filter(([re]) => re.test(p.name)).map(([, a]) => a);
+  const extra = p.category === 'subscription' ? 'اشتراك سوني بلايستيشن بلس plus شهر شهور اشهر' + (/\b12 months?\b/i.test(p.name) ? ' سنة سنوي' : '') : '';
+  const platform = /\bPS[45]\b/i.test(p.name) ? '' : p.category === 'subscription' ? 'ps4 ps5' : 'ps5';
+  return [p.name, ...arabic, ...aliases, extra, platform].join(' ');
 }
