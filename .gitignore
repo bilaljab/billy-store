@@ -45,3 +45,6 @@ npm-debug.log*
 next-env.d.ts
 .vercel
 .env*
+
+# Internal planning notes, kept on this machine only
+docs/plans/
