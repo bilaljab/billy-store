@@ -62,7 +62,7 @@ export default function AboutPage() {
           ))}
         </dl>
 
-        <section className="mt-16 grid gap-6 lg:grid-cols-[1fr_2fr] lg:gap-12">
+        <section className="reveal mt-16 grid gap-6 lg:grid-cols-[1fr_2fr] lg:gap-12">
           <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">كيف بدأت الرحلة؟</h2>
           <div className="max-w-prose space-y-4 leading-loose text-muted">
             <p>
@@ -77,7 +77,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="mt-16 grid gap-6 border-t border-line pt-16 lg:grid-cols-[1fr_2fr] lg:gap-12">
+        <section className="reveal mt-16 grid gap-6 border-t border-line pt-16 lg:grid-cols-[1fr_2fr] lg:gap-12">
           <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">لماذا نحن هنا؟</h2>
           <ul className="space-y-8">
             {MISSION.map(({ Icon, title, desc }) => (
@@ -92,7 +92,7 @@ export default function AboutPage() {
           </ul>
         </section>
 
-        <section className="mt-16 border-t border-line pt-16">
+        <section className="reveal mt-16 border-t border-line pt-16">
           <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">لماذا يثق بنا عملاؤنا؟</h2>
           <ul className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
             {TRUST.map(({ Icon, title, desc }) => (
@@ -107,7 +107,7 @@ export default function AboutPage() {
           </ul>
         </section>
 
-        <section className="mt-16 rounded-3xl border border-line bg-surface p-6 sm:p-10">
+        <section className="reveal-panel mt-16 rounded-3xl border border-line bg-surface p-6 sm:p-10">
           <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">نحن هنا من أجلك</h2>
           <p className="mt-2 text-muted">اختر القناة اللي تناسبك وراسلنا مباشرة.</p>
           <ul className="mt-8 grid gap-3 sm:grid-cols-3">

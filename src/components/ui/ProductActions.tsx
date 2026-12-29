@@ -69,7 +69,7 @@ export default function ProductActions({ product, message, orderLabel }: Props) 
       {/* WhatsApp stays first and largest (deliberate CRO decision, see CLAUDE.md Gotcha #22);
           Telegram and Instagram are equal-weight peers below it. */}
       <a ref={mainCtaRef} href={waHref} target="_blank" rel="noopener noreferrer"
-        className="flex min-h-14 items-center justify-center gap-3 rounded-full bg-green-700 px-6 text-lg font-bold text-white transition-colors hover:bg-green-600 active:scale-[0.99]">
+        className="flex min-h-14 items-center justify-center gap-3 rounded-full bg-green-700 px-6 text-lg font-bold text-white transition-[background-color,scale] duration-200 ease-out hover:bg-green-600 active:scale-[0.98]">
         <WhatsAppIcon className="h-6 w-6" />
         {orderLabel} عبر واتساب
       </a>
@@ -90,9 +90,9 @@ export default function ProductActions({ product, message, orderLabel }: Props) 
       <div className="grid grid-cols-3 gap-2" aria-live="polite">
         {quick.map(({ key, label, Icon, onClick }) => (
           <button key={key} onClick={onClick}
-            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold text-muted transition-colors hover:bg-chip hover:text-ink">
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold text-muted transition-[color,background-color,scale] duration-200 hover:bg-chip hover:text-ink active:scale-[0.96]">
             {feedback === key
-              ? <><Check size={16} className="text-green-400" aria-hidden="true" /> تم النسخ</>
+              ? <><Check size={16} className="animate-pop text-green-400" aria-hidden="true" /> تم النسخ</>
               : <><Icon size={16} aria-hidden="true" /> {label}</>}
           </button>
         ))}

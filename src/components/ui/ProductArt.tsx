@@ -26,7 +26,8 @@ export default function ProductArt({ product, sizes, priority, eager, imageClass
         fill
         sizes={sizes}
         className={cn('object-cover', imageClassName, className)}
-        {...(priority ? { priority: true } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}
+        // Next 15.5: `priority` only preloads, it does not raise the fetch priority
+        {...(priority ? { priority: true, fetchPriority: 'high' as const } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}
       />
     );
   }

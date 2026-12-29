@@ -107,7 +107,7 @@ export default function Navbar() {
   );
 
   return (
-    <nav aria-label="التنقل الرئيسي" style={{ top: topOffset }} className="pointer-events-none fixed inset-x-0 z-50 px-3">
+    <nav aria-label="التنقل الرئيسي" style={{ top: topOffset }} className="site-nav pointer-events-none fixed inset-x-0 z-50 px-3">
       <ResizableNavbar className="pointer-events-auto static top-0">
         {/* Desktop */}
         <NavBody className="min-w-0 px-4">
@@ -143,7 +143,7 @@ export default function Navbar() {
               <button ref={menuButtonRef} onClick={() => setMenuOpen(!menuOpen)} id="mobile-menu-button" aria-controls="mobile-menu"
                 className="flex h-11 w-11 items-center justify-center rounded-full text-ink"
                 aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} aria-expanded={menuOpen}>
-                {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+                {menuOpen ? <X size={22} className="animate-pop" aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
               </button>
             </div>
           </MobileNavHeader>

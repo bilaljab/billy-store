@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -16,14 +16,30 @@ import PlatformTags from './PlatformTags';
 import type { CatalogProduct } from '@/lib/catalog';
 
 const SLIDE_MS = 7000;
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+/** The cover turns in from the side it comes from. RTL: the next one (dir 1) waits on the left. */
+const COVER = {
+  enter: (dir: number) => ({ opacity: 0, transform: `translateX(${dir * -22}%) rotateY(${dir * 38}deg) scale(0.9)` }),
+  center: { opacity: 1, transform: 'translateX(0%) rotateY(0deg) scale(1)' },
+  exit: (dir: number) => ({ opacity: 0, transform: `translateX(${dir * 16}%) rotateY(${dir * -30}deg) scale(0.94)`, transition: { duration: 0.22, ease: EASE } }),
+};
 
 /** Full-bleed cinematic showcase: one catalogue product owns the whole first screen at a time. */
 export default function HeroSlider({ products }: { products: CatalogProduct[] }) {
-  const [index, setIndex] = useState(0);
+  const [[index, dir], setSlide] = useState([0, 1]);
+  const [warm, setWarm] = useState(false);
   const [paused, setPaused] = useState(false);
+  const swipe = useRef<number | null>(null);
   const reduce = useReducedMotion();
   const count = products.length;
-  const go = useCallback((i: number) => setIndex((i + count) % count), [count]);
+  const go = useCallback((i: number) => setSlide(([from]) => [(i + count) % count, i < from ? -1 : 1]), [count]);
+
+  // Fetch the next slide's artwork once the page has settled, so a change never shows an empty frame
+  useEffect(() => {
+    const t = setTimeout(() => setWarm(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (paused || reduce || count < 2) return;
@@ -33,19 +49,21 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
 
   if (count === 0) return null;
   const product = products[index];
+  const next = products[(index + 1) % count];
   const isSub = product.category === 'subscription';
   const finalPrice = applyDiscount(product.price, product.discount);
 
   return (
     <section
       aria-roledescription="carousel" aria-label="منتجات مختارة"
-      className="relative isolate flex min-h-svh flex-col overflow-hidden"
+      data-scene className="hero-scene relative isolate flex min-h-svh flex-col overflow-hidden"
       onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}
     >
       {/* Backdrop: the cover itself, enlarged and softened, cross-fading between slides */}
+      <div data-depth className="hero-backdrop absolute inset-0 -z-10">
       <AnimatePresence initial={false}>
-        <motion.div key={product.id} className="absolute inset-0 -z-10"
+        <motion.div key={product.id} className="absolute inset-0"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           transition={{ duration: reduce ? 0 : 1.1, ease: [0.16, 1, 0.3, 1] }}>
           {product.image ? (
@@ -53,8 +71,8 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
             // spans ~2500 device px tall on phones (x1.5 zoom to crop out cover logos), so smaller
             // sources (384w) still looked pixelated.
             // Blur is desktop-only (filter on the mobile LCP layer measured slower).
-            // First slide: priority = preload + fetchpriority=high (it was loading at Low priority).
-            <Image src={product.image} alt="" fill {...(index === 0 ? { priority: true } : { loading: 'eager' as const })} sizes="(max-width: 768px) 360px, 640px" className="object-cover saturate-150 max-md:scale-150 md:scale-105 md:blur-sm" />
+            // First slide: preload plus an explicit fetchPriority (`priority` alone leaves it at Low).
+            <Image src={product.image} alt="" fill {...(index === 0 ? { priority: true, fetchPriority: 'high' as const } : { loading: 'eager' as const })} sizes="(max-width: 768px) 360px, 640px" className="object-cover saturate-150 max-md:scale-150 md:scale-105 md:blur-sm" />
           ) : (
             <div className={`absolute inset-0 ${isSub
               ? 'bg-[radial-gradient(70%_70%_at_30%_30%,rgb(var(--gold-bg-rgb)/.35),transparent)]'
@@ -62,8 +80,10 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
           )}
         </motion.div>
       </AnimatePresence>
-      <div className="absolute inset-0 -z-10 bg-linear-to-t from-canvas-a via-canvas-a/70 to-canvas-a/30" aria-hidden="true" />
-      <div className="absolute inset-0 -z-10 bg-linear-to-l from-canvas-a/80 via-transparent to-transparent max-md:hidden" aria-hidden="true" />
+      </div>
+      {/* 1px past the edge: at a fractional scale the bright backdrop bled out beside them */}
+      <div className="absolute -inset-px -z-10 bg-linear-to-t from-canvas-a via-canvas-a/70 to-canvas-a/30" aria-hidden="true" />
+      <div className="absolute -inset-px -z-10 bg-linear-to-l from-canvas-a/80 via-transparent to-transparent max-md:hidden" aria-hidden="true" />
 
       <div className="mx-auto my-auto grid w-full max-w-7xl items-center gap-8 px-4 pb-8 pt-32 sm:px-6 md:grid-cols-[1.1fr_minmax(0,24rem)] md:gap-14 md:pb-12 lg:px-8">
         {/* Copy */}
@@ -94,22 +114,39 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
           </motion.div>
         </AnimatePresence>
 
-        {/* Sharp cover */}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={product.id}
-            initial={reduce ? false : { opacity: 0, scale: 0.94, rotate: -2 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            exit={reduce ? undefined : { opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="relative mx-auto aspect-square w-full max-w-68 overflow-hidden rounded-3xl shadow-[0_40px_80px_-20px_rgba(0,0,0,.9)] ring-1 ring-white/15 max-md:order-1 md:max-w-none">
-            <ProductArt product={product} priority={index === 0} eager sizes="(max-width: 768px) 70vw, 384px" />
-          </motion.div>
-        </AnimatePresence>
+        {/* Sharp cover: swipe it to change slide (vertical swipes still scroll the page) */}
+        <div className="hero-cover tilt-stage mx-auto w-full max-w-68 max-md:order-1 md:max-w-none">
+          <div data-tilt className="relative rounded-3xl transition-[rotate] duration-300 ease-out"
+            style={{ perspective: 900, touchAction: 'pan-y' }}
+            onPointerDown={e => { swipe.current = e.clientX; }}
+            onPointerUp={e => {
+              const moved = e.clientX - (swipe.current ?? e.clientX);
+              swipe.current = null;
+              if (Math.abs(moved) > 40) go(index + Math.sign(moved));
+            }}
+            onPointerCancel={() => { swipe.current = null; }}
+            onDragStart={e => e.preventDefault()}>
+            <AnimatePresence mode="wait" initial={false} custom={dir}>
+              <motion.div key={product.id} data-cover={product.id} custom={dir} variants={COVER}
+                initial={reduce ? false : 'enter'} animate="center" exit={reduce ? undefined : 'exit'}
+                transition={{ duration: 0.6, ease: EASE }}
+                className="relative aspect-square overflow-hidden rounded-3xl shadow-[0_40px_80px_-20px_rgba(0,0,0,.9)] ring-1 ring-white/15">
+                <ProductArt product={product} priority={index === 0} eager sizes="(max-width: 768px) 70vw, 384px" />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+        {warm && next.image && (
+          <div className="hidden" aria-hidden="true">
+            <ProductArt product={next} eager sizes="(max-width: 768px) 70vw, 384px" />
+            <ProductArt product={next} eager sizes="(max-width: 768px) 360px, 640px" />
+          </div>
+        )}
       </div>
 
       {/* Thumbnails + controls. The left padding keeps the "next" arrow clear of the floating WhatsApp button. */}
       {count > 1 && (
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 pb-8 sm:px-6 md:pl-24 lg:pr-8 min-[90rem]:pl-8">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 pb-14 sm:px-6 md:pl-24 lg:pr-8 min-[90rem]:pl-8">
           <button onClick={() => go(index - 1)} aria-label="المنتج السابق"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-ink backdrop-blur-sm transition-colors hover:bg-white/20 max-sm:hidden">
             <ChevronRight size={20} aria-hidden="true" />
@@ -118,7 +155,7 @@ export default function HeroSlider({ products }: { products: CatalogProduct[] })
             {products.map((p, i) => {
               const active = i === index;
               return (
-                <button key={p.id} onClick={() => setIndex(i)} aria-label={p.name} aria-current={active}
+                <button key={p.id} onClick={() => go(i)} aria-label={`${titleOf(p.name)} ${applyDiscount(p.price, p.discount)} ر.س`} aria-current={active}
                   className={`group relative min-w-0 flex-1 overflow-hidden rounded-xl text-start transition-[background-color,opacity] duration-300 sm:max-w-56 ${active ? 'bg-white/15' : 'bg-white/5 opacity-70 hover:opacity-100'}`}>
                   <span className="flex items-center gap-3 p-1.5 sm:p-2">
                     <span className="relative aspect-square w-full shrink-0 overflow-hidden rounded-lg sm:w-12">

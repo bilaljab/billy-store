@@ -6,6 +6,7 @@ import AnnouncementBar from '@/components/ui/AnnouncementBar';
 import VisitTracker from '@/components/ui/VisitTracker';
 import WhatsAppFloat from '@/components/ui/WhatsAppFloat';
 import ScrollToTop from '@/components/ui/ScrollToTop';
+import MotionLayer from '@/components/fx/MotionLayer';
 import { Analytics } from '@vercel/analytics/next';
 import { og } from '@/lib/og';
 
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <AnnouncementBar initialAnnouncement={announcement} />
         <VisitTracker />
+        <MotionLayer />
         {children}
         <WhatsAppFloat />
         <ScrollToTop />

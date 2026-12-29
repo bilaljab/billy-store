@@ -175,7 +175,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         {/* The cover's own colours, blurred, light the top of the page */}
         {product.image && (
           <div className="pointer-events-none absolute inset-x-0 top-0 h-184 overflow-hidden" aria-hidden="true">
-            <Image src={product.image} alt="" fill sizes="40vw" className="scale-125 object-cover opacity-50 blur-3xl saturate-150" />
+            <Image src={product.image} alt="" fill sizes="128px" className="ambient scale-125 object-cover opacity-50 blur-3xl saturate-150" />
             <div className="absolute inset-0 bg-linear-to-b from-canvas-a/20 via-canvas-a/70 to-canvas-a" />
           </div>
         )}
@@ -190,12 +190,15 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           </nav>
 
           <div className="grid items-start gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-12">
-            <div className="max-md:mx-auto max-md:w-full max-md:max-w-xs md:sticky md:top-24">
+            <div className="tilt-stage max-md:mx-auto max-md:w-full max-md:max-w-xs md:sticky md:top-24">
+              {/* The tilt sits outside the backlight: turning the finished layer is cheap, re-blurring it per frame is not */}
+              <div data-tilt className="relative rounded-3xl transition-[rotate] duration-300 ease-out">
               <Backlight blur={product.image ? 18 : 0}>
-                <div className="relative aspect-square overflow-hidden rounded-3xl bg-raised ring-1 ring-white/15">
-                  <ProductArt product={product} priority sizes="(max-width: 768px) 92vw, 44vw" />
+                <div data-cover-page className="relative aspect-square overflow-hidden rounded-3xl bg-raised ring-1 ring-white/15">
+                  <ProductArt product={product} priority sizes="(max-width: 767px) 320px, (max-width: 1152px) 42vw, 480px" />
                 </div>
               </Backlight>
+              </div>
             </div>
 
             <div className="flex flex-col gap-6">
@@ -272,7 +275,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 ))}
               </ul>
 
-              <section>
+              <section className="reveal">
                 <h2 className="mb-2 text-lg font-bold text-ink">الوصف</h2>
                 <p className="max-w-prose leading-loose text-ink/90">{lead}</p>
                 {product.description && (
@@ -280,7 +283,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 )}
               </section>
 
-              <section>
+              <section className="reveal">
                 <h2 className="mb-2 text-lg font-bold text-ink">تفاصيل المنتج</h2>
                 <dl className="divide-y divide-line rounded-3xl border border-line text-sm">
                   {specs.map(([k, v]) => (
@@ -292,7 +295,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                 </dl>
               </section>
 
-              <section>
+              <section className="reveal">
                 <h2 className="mb-2 text-lg font-bold text-ink">طريقة الاستلام</h2>
                 <p className="max-w-prose leading-loose text-muted">
                   {isSub

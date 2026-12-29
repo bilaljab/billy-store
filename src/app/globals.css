@@ -123,6 +123,10 @@
   display: flex;
   gap: 0.75rem;
   overflow-x: auto;
+  /* Room for the hover lift and tilt, which the scroll box would clip */
+  overflow-y: hidden;
+  padding-block: 0.75rem;
+  margin-block: -0.75rem;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   margin-inline: -1rem;
@@ -240,17 +244,131 @@
 
 /* Aceternity "focus cards": hovering one poster recedes its siblings (pointer devices only) */
 @media (hover: hover) {
-  .focus-grid .poster { transition: opacity .3s, transform .3s var(--ease-out); }
+  .focus-grid .poster { transition: opacity .3s, transform .3s var(--ease-out), scale .15s var(--ease-out); }
   .focus-grid:has(.poster:hover) .poster:not(:hover) { opacity: .4; transform: scale(.98); }
 }
 
-/* Sections rise in as they scroll into view. CSS scroll timeline, no JS: without support, without
-   JavaScript, or with reduced motion the content is simply there. */
+/* ── Motion layer ──────────────────────────────────────────────────────────────────────────────
+   Scroll effects are CSS scroll timelines, no JS: without support, without JavaScript, or with
+   reduced motion the content is simply there. Pointer effects and page transitions get their
+   values from components/fx/MotionLayer.tsx.
+   Rules that keep it working:
+   - view() follows the nearest scroll container and `overflow: hidden` counts as one, so anything
+     inside a clipped box uses the named timeline of its section (--section, --hero) instead.
+   - animation-timeline goes after the shorthand; 1ms because Firefox ignores a zero duration.
+   - Scroll owns `transform`; pointer and hover own `translate`, `rotate`, `scale`. */
+/* Rail.tsx writes `transform` on every scroll frame, so it must not be transitioned here */
+.rail .art { transition-property: translate, scale, rotate; }
+.rail-flow {
+  --w: clamp(13rem, 58vw, 19rem);
+  gap: 0;
+  padding-inline: calc(50% - var(--w) / 2);
+  scroll-padding-inline: 0;
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+.rail-flow > * { flex: 0 0 var(--w); scroll-snap-align: center; padding-inline: .5rem; }
+
+/* Four short steps pile up like cards on a phone (they are far shorter than the screen) */
+@media (max-width: 639px) {
+  .steps > li { position: sticky; top: calc(5.5rem + var(--i) * .75rem); }
+}
+
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .reveal { animation: riseIn linear both; animation-timeline: view(); animation-range: cover 0px cover 180px; }
+    .reveal, .reveal-rail, .reveal-panel { view-timeline: --section block; }
+    .reveal, .reveal-rail > :first-child { animation: riseIn 1ms linear both; animation-timeline: view(); animation-range: cover 0px cover 180px; }
+    .reveal-panel { animation: panelIn 1ms linear both; animation-timeline: view(); animation-range: cover 0px cover 320px; }
+
+    /* Hero to page: the hero sinks and dims while the page slides over it as a sheet.
+       Dimmed by an overlay and moved without scaling the backdrop: fading the full-screen group
+       and rescaling the blurred image both cost frames. */
+    .hero-scene { view-timeline: --hero block; animation: heroRecede 1ms linear both; animation-timeline: --hero; animation-range: exit 0% exit 100%; }
+    .hero-scene::after { animation: heroDim 1ms linear both; animation-timeline: --hero; animation-range: exit 0% exit 100%; }
+    .hero-backdrop { animation: heroDrift 1ms linear both; animation-timeline: --hero; animation-range: exit 0% exit 100%; }
+    .hero-cover { animation: heroLift 1ms linear both; animation-timeline: --hero; animation-range: exit 0% exit 100%; }
+
+    /* Headline lights up word by word (never by letter: Arabic letters join) */
+    .lit-words > span { animation: litWord 1ms linear both; animation-timeline: --section; animation-range: cover calc(120px + var(--i) * 22px) cover calc(240px + var(--i) * 22px); }
+
+    /* The page takes on the section's colour while it passes */
+    .aura::before { animation: auraPass 1ms linear both; animation-timeline: --section; }
+
+    /* A shelf follows its title in as one layer. Per-poster staggering kept ~60 layers alive and
+       cost frames on every scroll. */
+    .reveal-rail > .rail { animation: panelIn 1ms linear both; animation-timeline: view(); animation-range: cover 0px cover 220px; }
+
+    .cover-wall > * { animation: wallDrift 1ms linear both; animation-timeline: --section; }
+    .cover-wall > :nth-child(even) { animation-direction: reverse; }
+
+    .steps { view-timeline: --steps block; }
+    .steps > li::before { animation: stepLine 1ms linear both; animation-timeline: --steps; animation-range: cover calc(120px + var(--i) * 70px) cover calc(190px + var(--i) * 70px); }
+    .steps > li > :first-child { animation: stepNumber 1ms linear both; animation-timeline: --steps; animation-range: cover calc(120px + var(--i) * 70px) cover calc(190px + var(--i) * 70px); }
+
+    .ambient { animation: ambientSink 1ms linear both; animation-timeline: scroll(root); animation-range: 0px 700px; }
+    .scroll-ring { animation: drawRing 1ms linear both; animation-timeline: scroll(root); }
   }
 }
+@keyframes panelIn { from { opacity: 0; transform: translateY(60px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes heroRecede { to { transform: translateY(28%) scale(.94); } }
+@keyframes heroDim { to { opacity: .7; } }
+@keyframes heroDrift { to { transform: translateY(12%); } }
+@keyframes heroLift { to { transform: translateY(-14%); } }
+@keyframes litWord { from { opacity: .22; } to { opacity: 1; } }
+@keyframes auraPass { 0%, 100% { opacity: 0; } 40%, 60% { opacity: 1; } }
+@keyframes wallDrift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+@keyframes stepLine { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes stepNumber { from { color: rgb(var(--ink-rgb) / .2); } to { color: var(--accent); } }
+@keyframes ambientSink { to { transform: translateY(140px); } }
+@keyframes drawRing { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.hero-scene::after { content: ''; position: absolute; inset: -1px; pointer-events: none; opacity: 0; background: var(--canvas-a); }
+.aura { position: relative; }
+.aura::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -12rem calc(50% - 50vw);
+  pointer-events: none;
+  background: radial-gradient(60% 50% at 50% 50%, rgb(var(--gold-bg-rgb) / .16), transparent);
+}
+.steps > li::before { content: ''; position: absolute; inset: -1px 1.75rem auto; height: 2px; background: var(--accent); transform-origin: right; }
+
+/* Pointer: 3D lean with a moving glare, and buttons that lean towards the pointer */
+.poster, .tilt-stage { perspective: 900px; }
+[data-depth] { transition: translate .9s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  [data-tilt]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .3s;
+    background: radial-gradient(70% 70% at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / .22), transparent);
+  }
+  [data-tilt]:hover::after { opacity: 1; }
+}
+
+/* State change: an icon swapped after an action (copied, menu opened) */
+.animate-pop { animation: popIcon .22s var(--ease-out) both; }
+@keyframes popIcon { from { opacity: 0; transform: scale(.6) rotate(-25deg); } to { opacity: 1; transform: none; } }
+
+/* Page transitions. Names exist only while one runs (html.vt): a permanent name on the navbar
+   would cut its backdrop blur off from the page behind it. */
+.vt .site-nav { view-transition-name: site-nav; }
+.vt .site-float { view-transition-name: site-float; }
+.vt [data-cover-page] { view-transition-name: cover; }
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { animation: pageOut .16s ease-out both; }
+::view-transition-new(root) { animation: pageIn .32s var(--ease-out) .06s both; }
+::view-transition-group(cover) { animation-duration: .42s; animation-timing-function: var(--ease-out); }
+/* Present on both pages: show one copy, never a crossfade of two */
+::view-transition-group(site-nav) { animation-duration: .3s; }
+::view-transition-old(site-nav), ::view-transition-old(site-float) { display: none; }
+::view-transition-new(site-nav), ::view-transition-new(site-float) { animation: none; }
+@keyframes pageOut { to { opacity: 0; transform: scale(.985); } }
+@keyframes pageIn { from { opacity: 0; transform: translateY(20px); } }
 
 /* Magic UI "magic card": border lit around the pointer (--x/--y set by <Spotlight>) plus a soft inner glow */
 .spotlight {

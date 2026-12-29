@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Clock, Headset, ShieldCheck, Wallet } from 'lucide-react';
@@ -9,6 +10,7 @@ import Rail from '@/components/ui/Rail';
 import Button from '@/components/ui/Button';
 import { WhatsAppIcon, InstagramIcon, TelegramIcon } from '@/components/ui/BrandIcons';
 import PlanRow from '@/components/ui/PlanRow';
+import ProductArt from '@/components/ui/ProductArt';
 import { BorderBeam, Marquee, NumberTicker, Spotlight } from '@/components/fx';
 import { getCatalog, toCard, type CatalogProduct } from '@/lib/catalog';
 import { applyDiscount } from '@/lib/discounts';
@@ -45,6 +47,23 @@ function Posters({ products, catalog = [] }: { products: CatalogProduct[]; catal
   })}</>;
 }
 
+/** Rows of covers drifting against each other behind the closing call to action. Decoration only. */
+function CoverWall({ products }: { products: CatalogProduct[] }) {
+  return (
+    <div className="cover-wall pointer-events-none absolute -inset-x-1/4 -inset-y-10 flex -rotate-6 flex-col justify-center gap-3 opacity-45" aria-hidden="true">
+      {[0, 1, 2, 3].map(row => (
+        <div key={row} className="flex justify-center gap-3">
+          {products.slice(row * 9, row * 9 + 9).map(p => (
+            <span key={p.id} className="relative aspect-square w-28 shrink-0 overflow-hidden rounded-2xl max-sm:nth-[n+8]:hidden sm:w-40"><ProductArt product={{ ...p, name: '' }} sizes="(max-width: 639px) 112px, 160px" /></span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const HEADLINE = ['نفس المتعة، نفس اللعبة', 'بسعر أقل من المتجر الرسمي بكثير'].map(line => line.split(' '));
+
 export default async function HomePage() {
   const { products } = await getCatalog('newest');
 
@@ -58,6 +77,7 @@ export default async function HomePage() {
   const newest = onePerTitle(products.filter(p => p.category === 'games' && p.availability === 'available')).slice(0, 12);
   const upcoming = onePerTitle(products.filter(p => p.availability === 'preorder').sort((a, b) => (a.release_date ?? '9').localeCompare(b.release_date ?? '9'))).slice(0, 12);
   const games = products.filter(p => p.category === 'games');
+  const wall = onePerTitle(games.filter(p => p.image)).slice(12, 48);
   const subscriptions = products.filter(p => p.category === 'subscription').sort((a, b) => applyDiscount(a.price, a.discount) - applyDiscount(b.price, b.discount));
   const tiers = TIERS.map(t => ({ tier: t.en, plans: subscriptions.filter(p => tierOf(p.name)?.key === t.key) })).filter(t => t.plans.length > 0);
   const untiered = subscriptions.filter(p => !tierOf(p.name));
@@ -95,8 +115,11 @@ export default async function HomePage() {
           </section>
         )}
 
+        {/* The rest of the page is a sheet that slides over the receding hero.
+            overflow-clip, not hidden: hidden would become the scroll container of every view() inside. */}
+        <div className="relative z-10 -mt-8 overflow-clip rounded-t-[2.5rem] border-t border-white/10 bg-canvas-a shadow-[0_-30px_60px_-10px_rgba(0,0,0,.8)]">
         {/* ── TICKER (Magic UI marquee) ── */}
-        <Marquee className="border-y border-line bg-canvas-b py-4" duration={45}>
+        <Marquee className="border-b border-line bg-canvas-b py-4" duration={45}>
           {TICKER.map(item => (
             <span key={item} className="flex items-center gap-10 whitespace-nowrap text-sm font-bold text-ink/80 sm:text-base">
               {item}
@@ -111,8 +134,11 @@ export default async function HomePage() {
             <section className="reveal grid items-end gap-8 lg:grid-cols-[1.4fr_1fr]">
               {/* The page's visible H1 (the hero above is a product carousel, its titles are h2) */}
               <h1 className="font-display text-4xl font-bold leading-[1.35] text-ink text-balance sm:text-6xl sm:leading-[1.3]">
-                نفس المتعة، نفس اللعبة
-                <span className="block text-accent">بسعر أقل من المتجر الرسمي بكثير</span>
+                {HEADLINE.map((words, line) => (
+                  <span key={line} className={`lit-words block ${line ? 'text-accent' : ''}`}>
+                    {words.map((w, i) => <Fragment key={i}><span style={{ '--i': line * HEADLINE[0].length + i } as React.CSSProperties}>{w}</span>{' '}</Fragment>)}
+                  </span>
+                ))}
               </h1>
               <div>
                 <p className="max-w-md leading-relaxed text-muted">
@@ -154,7 +180,7 @@ export default async function HomePage() {
 
           {/* ── PS PLUS: one column per tier, every row a real catalogue item ── */}
           {subscriptions.length > 0 && (
-            <section className="reveal">
+            <section className="reveal aura">
               <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
                 <Image src="/logos/ps-plus.png" alt="" width={640} height={618} sizes="80px" className="h-20 w-auto self-start" />
                 <div className="flex-1">
@@ -187,7 +213,7 @@ export default async function HomePage() {
           )}
 
           {upcoming.length > 0 && (
-            <Rail title="احجزها قبل إصدارها" href="/products?sort=newest" linkLabel="كل الجديد"><Posters products={upcoming} catalog={products} /></Rail>
+            <Rail title="احجزها قبل إصدارها" href="/products?sort=newest" linkLabel="كل الجديد" flow={upcoming.length >= 5}><Posters products={upcoming} catalog={products} /></Rail>
           )}
 
           {/* ── WHY + HOW: bento (after the Aceternity / Magic UI bento grids) ── */}
@@ -224,10 +250,10 @@ export default async function HomePage() {
             </div>
 
             <h2 className="mb-6 mt-16 font-display text-3xl font-bold text-ink sm:text-5xl">كيف تطلب؟</h2>
-            <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="steps grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
-                <li key={step.title} className="rounded-3xl border border-line p-6">
-                  <span className="block text-5xl font-bold tabular-nums leading-none text-white/20">{i + 1}</span>
+                <li key={step.title} style={{ '--i': i } as React.CSSProperties} className="relative rounded-3xl border border-line bg-surface p-6">
+                  <span className="block text-5xl font-bold tabular-nums leading-none text-accent">{i + 1}</span>
                   <h3 className="mb-1.5 mt-5 text-lg font-bold text-ink">{step.title}</h3>
                   <p className="text-sm leading-relaxed text-muted">{step.desc}</p>
                 </li>
@@ -236,7 +262,9 @@ export default async function HomePage() {
           </section>
 
           {/* ── CONTACT ── */}
-          <section className="reveal relative overflow-hidden rounded-4xl border border-line bg-surface px-6 py-14 text-center sm:px-10 sm:py-20">
+          <section className="reveal-panel relative overflow-hidden rounded-4xl border border-line bg-surface px-6 py-14 text-center sm:px-10 sm:py-20">
+            <CoverWall products={wall} />
+            <div className="absolute inset-0 bg-[radial-gradient(55%_65%_at_50%_50%,rgb(var(--canvas-a-rgb)/.94)_35%,rgb(var(--canvas-a-rgb)/.55))]" aria-hidden="true" />
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgb(var(--brand-rgb)/.25),transparent_70%)]" aria-hidden="true" />
             <div className="relative">
               <h2 className="font-display text-4xl font-bold text-ink sm:text-6xl">جاهز تبدأ تلعب؟</h2>
@@ -249,6 +277,7 @@ export default async function HomePage() {
             </div>
             <BorderBeam size={140} duration={12} />
           </section>
+        </div>
         </div>
       </main>
 

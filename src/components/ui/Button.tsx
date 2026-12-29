@@ -51,13 +51,16 @@ export default function Button({
   title,
 }: ButtonProps) {
   const classes = cn(
-    'inline-flex items-center justify-center rounded-full font-bold transition-colors duration-200 active:scale-[0.98]',
+    'inline-flex items-center justify-center rounded-full font-bold transition-[color,background-color,scale,translate] duration-200 ease-out active:scale-[0.97]',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     fullWidth && 'w-full',
     disabled && 'opacity-50 pointer-events-none',
     className
   );
+
+  // The big calls to action lean towards the mouse (fx/MotionLayer)
+  const magnetic = size === 'lg' && !fullWidth ? '' : undefined;
 
   const content = (
     <>
@@ -68,7 +71,7 @@ export default function Button({
 
   if (href && external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={classes} aria-label={ariaLabel} title={title}
+      <a data-magnetic={magnetic} href={href} target="_blank" rel="noopener noreferrer" className={classes} aria-label={ariaLabel} title={title}
         aria-disabled={disabled} tabIndex={disabled ? -1 : undefined}
         onClick={disabled ? (e) => e.preventDefault() : undefined}>
         {content}
@@ -78,7 +81,7 @@ export default function Button({
 
   if (href) {
     return (
-      <Link href={href} className={classes} aria-label={ariaLabel} title={title}
+      <Link data-magnetic={magnetic} href={href} className={classes} aria-label={ariaLabel} title={title}
         aria-disabled={disabled} tabIndex={disabled ? -1 : undefined}
         onClick={disabled ? (e) => e.preventDefault() : undefined}>
         {content}
@@ -87,7 +90,7 @@ export default function Button({
   }
 
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className={classes} aria-label={ariaLabel} title={title}>
+    <button data-magnetic={magnetic} type={type} onClick={onClick} disabled={disabled} className={classes} aria-label={ariaLabel} title={title}>
       {content}
     </button>
   );

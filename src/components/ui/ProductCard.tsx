@@ -15,8 +15,8 @@ export default function ProductCard({ product, priority = false, twin }: {
   const discount = product.discount ?? null;
 
   return (
-    <Link href={`/products/${product.id}`} className="poster group flex h-full flex-col gap-3 rounded-2xl active:scale-[0.98]">
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-raised ring-1 ring-white/10 transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:ring-2 group-hover:ring-white/70">
+    <Link href={`/products/${product.id}`} className="poster group flex h-full flex-col gap-3 rounded-2xl transition-[scale] duration-150 active:scale-[0.98]">
+      <div data-tilt data-cover={product.id} className="art relative aspect-square overflow-hidden rounded-2xl bg-raised ring-1 ring-white/10 transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:ring-2 group-hover:ring-white/70">
         <ProductArt
           product={product}
           sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 20vw"
