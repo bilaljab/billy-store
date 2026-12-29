@@ -39,7 +39,8 @@ Template in `.env.example`. Real secrets live in `.env` / `.env.local` (gitignor
 
 - **Domain**: `billystoreksa.com` (registered and DNS-managed on Cloudflare). `www` 308-redirects to the apex. DNS records (`A @ → 76.76.21.21`, `CNAME www → cname.vercel-dns.com`) **must stay DNS only (grey cloud)**; the orange proxy conflicts with SSL and ISR on Vercel.
 - **`billy-store.vercel.app`** 308-redirects to the new domain via `redirects()` in `next.config.js` (host condition). Do not remove it.
-- **No Git integration on Vercel**: every deploy is manual `vercel --prod`; pushing to GitHub deploys nothing. `vercel --prod` from the project folder ships **uncommitted files too**. To deploy a clean committed state, use `git worktree` and copy `.vercel/project.json` into it.
+- **Pushing `main` to GitHub deploys to production** (Vercel Git integration, first seen 2026-12-29): treat every push to `main` as a live release, and do not also run `vercel --prod` for the same commit. A manual `vercel --prod` from the project folder still works but ships **uncommitted files too**; to deploy a clean committed state by hand, use `git worktree` and copy `.vercel/project.json` into it.
+- **The GitHub repo is public**: never commit pricing method, margins, campaign plans or supplier details. `docs/plans/` is gitignored for that reason.
 - **Search Console**: Domain property verified (TXT on Cloudflare); sitemap `https://billystoreksa.com/sitemap.xml` submitted 2026-11-14 (initial "Couldn't fetch" is transient).
 - **MCP**: Vercel MCP needs `authorize_team_access` for team `bilaljabs-projects`. Cloudflare MCP needs Zone:Read + DNS:Edit when connecting.
 - `DEPLOYMENT.md` is stale and contradicts the stack (mentions Neon/PlanetScale, not Turso). Do not follow it.
